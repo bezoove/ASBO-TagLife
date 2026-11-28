@@ -111,6 +111,65 @@ namespace ASBO.Slice
             }
         }
 
+        /// <summary>Climb test indoors: in every room of a sample of homes, stand near each wall facing it and ask whether a jump
+        /// (or a sprinting wall climb) would take you up: indoors that should only ever be onto furniture, never through a ceiling.</summary>
+        public static void ClimbIndoors() { new GameObject("ClimbIndoors").AddComponent<RunClimb>(); }
+        class RunClimb : MonoBehaviour
+        {
+            IEnumerator Start()
+            {
+                var pc = FindFirstObjectByType<PlayerCtl>(); if (pc == null) { Destroy(gameObject); yield break; }
+                var homes = new System.Collections.Generic.List<Home>(); foreach (var h in Home.All) if (h != null && h.rooms.Count > 0 && !h.shop && h.gameObject.activeInHierarchy) homes.Add(h);
+                homes.Sort((a, b) => string.CompareOrdinal(a.name, b.name)); int step = Mathf.Max(1, homes.Count / 60);
+                int tries = 0, up = 0, furn = 0; var bad = new System.Collections.Generic.List<string>();
+                for (int hi = 0; hi < homes.Count; hi += step)
+                {
+                    var h = homes[hi]; var tr = h.transform;
+                    foreach (var r in h.rooms)
+                    {
+                        if (r.type == "cupboard" || r.u1 - r.u0 < 1.6f || r.d1 - r.d0 < 1.6f) continue;
+                        float hw = (r.u1 - r.u0) * 0.5f - 0.75f, hd = (r.d1 - r.d0) * 0.5f - 0.75f;
+                        foreach (var (dx, dz) in new[] { (1f, 0f), (-1f, 0f), (0f, 1f), (0f, -1f) })
+                        {
+                            Vector3 lp = r.centre + new Vector3(dx * hw, 0.05f, dz * hd); Vector3 wp = tr.TransformPoint(lp), fw = tr.TransformDirection(new Vector3(dx, 0f, dz));
+                            if (!Physics.Raycast(wp + Vector3.up * 0.8f, Vector3.down, out var g, 1.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                            pc.Teleport(g.point + Vector3.up * 0.05f, Quaternion.LookRotation(fw).eulerAngles.y, 10f); yield return null; yield return null;
+                            foreach (bool wall in new[] { false, true })
+                            {
+                                tries++;
+                                if (!pc.LedgeTest(wall, out var top, out var why)) continue;
+                                float rise = top.y - pc.transform.position.y;
+                                if (rise < 1.25f) { furn++; continue; }
+                                up++; if (bad.Count < 14) bad.Add($"{h.name}:{r.type}{(wall ? " wall" : "")} +{rise:0.0}m ({why})");
+                            }
+                        }
+                    }
+                }
+                Debug.Log($"[ASBO] climbindoors: {tries} tries in {homes.Count / step} homes: {up} would go up through a ceiling, {furn} onto furniture [{string.Join(" | ", bad)}]");
+                Destroy(gameObject);
+            }
+        }
+
+        /// <summary>Door swing test: every door that knows its way in, and every outside door, checked to open towards its property.</summary>
+        public static void DoorSwing()
+        {
+            int all = 0, set = 0, outside = 0, wrong = 0; var bad = new System.Collections.Generic.List<string>(); var byTag = new System.Collections.Generic.Dictionary<string, int>();
+            foreach (var d in PropDoor.All) { if (d == null) continue; all++; if (d.into != 0) set++; else { string k = string.IsNullOrEmpty(d.lockTag) ? "(inner)" : d.lockTag; byTag[k] = byTag.TryGetValue(k, out var c) ? c + 1 : 1; } }
+            foreach (var h in Home.All)
+            {
+                if (h == null) continue;
+                foreach (var r in h.doors)
+                {
+                    if (r.door == null || !(r.tag == "front" || r.tag == "back" || r.tag == "shopfront")) continue; outside++;
+                    Vector3 p = r.door.transform.position, f = r.door.transform.forward; f.y = 0f; f.Normalize();
+                    float dIn = (p + f * r.door.into * 1.2f - h.WCentre).WithY(0f).sqrMagnitude, dOut = (p - f * r.door.into * 1.2f - h.WCentre).WithY(0f).sqrMagnitude;
+                    if (r.door.into == 0 || dIn >= dOut) { wrong++; if (bad.Count < 10) bad.Add($"{h.name}:{r.tag} into {r.door.into}"); }
+                }
+            }
+            var tags = new System.Collections.Generic.List<string>(); foreach (var kv in byTag) tags.Add(kv.Key + " " + kv.Value);
+            Debug.Log($"[ASBO] doorswing: {set}/{all} doors know their way in (unset: {string.Join(", ", tags)}); outside doors opening the wrong way: {wrong}/{outside} [{string.Join(" | ", bad)}]");
+        }
+
         public static void ReachLockups() { new GameObject("LockupReach").AddComponent<RunLockups>(); }
         class RunLockups : MonoBehaviour
         {

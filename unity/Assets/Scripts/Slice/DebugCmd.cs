@@ -933,6 +933,10 @@ namespace ASBO.Slice
                 yield return new WaitForSeconds(2.2f);
                 Debug.Log($"[ASBO] climb test {n}: from y {y0:F2} to y {pc.transform.position.y:F2} at {pc.transform.position}");
             }
+            // a sprinting wall climb onto a lock-up roof: open sky above, so it should still go
+            pc.Teleport(new Vector3(177f, 0.2f, -106.9f), 180f, 8f); yield return new WaitForSeconds(0.6f);
+            bool ok = pc.LedgeTest(true, out var wtop, out var wwhy);
+            Debug.Log($"[ASBO] climb test lock-up roof (wall climb): {ok} top {wtop.y - pc.transform.position.y:F2} ({wwhy})");
             Destroy(gameObject);
         }
     }
@@ -1745,6 +1749,23 @@ namespace ASBO.Slice
                 pc.UseCar(); yield return new WaitForSeconds(1.5f);
                 yield return Top("sat in " + model, 2f);
                 pc.UseCar(); yield return new WaitForSeconds(1.5f); Destroy(c.gameObject);
+                Debug.Log("[ASBO] perf done"); Destroy(gameObject); yield break;
+            }
+            if (id == "ab")
+            {
+                // what today's additions cost: the same view with each group switched off in turn (draws, frame time)
+                foreach (var (spot, yaw) in new[] { (new Vector3(-150f, 0.15f, World.RoadZ - 6f), 90f), (new Vector3(-135f, 0.15f, 92f), 270f), (new Vector3(-30f, 0.15f, -120f), 0f) })
+                {
+                    pc.Teleport(spot, yaw); yield return new WaitForSeconds(2f);
+                    yield return Measure($"at {spot.x:0},{spot.z:0} all on", 2f);
+                    var doors = new List<Renderer>(); foreach (var d in PropDoor.All) if (d != null && d.leaf != null) foreach (var r in d.leaf.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; doors.Add(r); }
+                    yield return Measure($"at {spot.x:0},{spot.z:0} no door leaves ({doors.Count})", 2f);
+                    foreach (var r in doors) r.enabled = true;
+                    var kits = new List<GameObject>(); var dr = GameObject.Find("Dressing");
+                    if (dr != null) foreach (Transform t in dr.transform) if (t.name.StartsWith("chainlink") || t.name.StartsWith("fe_") || t.name.StartsWith("drain") || t.name.StartsWith("pipe") || t.name.StartsWith("fort") || t.name.StartsWith("castle_door") || t.name.StartsWith("radio")) if (t.gameObject.activeSelf) { t.gameObject.SetActive(false); kits.Add(t.gameObject); }
+                    yield return Measure($"at {spot.x:0},{spot.z:0} no kit pieces ({kits.Count})", 2f);
+                    foreach (var k in kits) k.SetActive(true);
+                }
                 Debug.Log("[ASBO] perf done"); Destroy(gameObject); yield break;
             }
             Debug.Log($"[ASBO] perf counts: people {Object.FindObjectsByType<Person>(FindObjectsSortMode.None).Length}, rigidbodies {Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None).Length} (awake {Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None).Count(r => !r.IsSleeping() && !r.isKinematic)}), colliders {Object.FindObjectsByType<Collider>(FindObjectsSortMode.None).Length}, wheels {Object.FindObjectsByType<WheelCollider>(FindObjectsSortMode.None).Length}, dents {Object.FindObjectsByType<RMD_Deformation>(FindObjectsSortMode.None).Length}, audio {Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Count(a => a.isPlaying)} playing, lights {Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Count(l => l.isActiveAndEnabled)}, animators {Object.FindObjectsByType<Animator>(FindObjectsSortMode.None).Count(a => a.isActiveAndEnabled)}, cars {PlayerCar.All.Count}/{ParkedCar.All.Count}");

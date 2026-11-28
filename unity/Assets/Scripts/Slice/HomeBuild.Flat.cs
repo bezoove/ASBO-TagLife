@@ -278,6 +278,7 @@ namespace ASBO.Slice
             {
                 float uc = (h.x + h.y) * 0.5f, mid = (tA + tB) * 0.5f; bool front = side == 'F';
                 var dleaf = PropDoor.Make(root, front ? "door_steel" : "door", P(uc, Y[0], mid) - root.localPosition, 0f, front ? "front" : "back");
+                if (dleaf != null) dleaf.into = Into('u', mid, uc, 0, true);
                 if (dleaf != null) { doors.Add(new Door { lv = 0, axis = 'u', at = mid, c = uc, leaf = dleaf, tag = front ? "front" : "back" }); home.doors.Add(new Home.DoorRec { door = dleaf, tag = front ? "front" : "back", lv = 0, tier = front ? H.doorTier : (rng.NextDouble() < 0.4 ? 0 : 1) }); }
                 float din = front ? D0 : D1, k = 0.05f, t = 0.14f;
                 Bx(fin, skirtM, h.x - k, h.x, h.z, h.w + 0.05f, din - t * 0.5f, din + t * 0.5f); Bx(fin, skirtM, h.y, h.y + k, h.z, h.w + 0.05f, din - t * 0.5f, din + t * 0.5f);

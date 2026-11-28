@@ -48,7 +48,8 @@ namespace ASBO.Slice
         }
 
         // ------------------------------------------------------------------ the lot
-        void Furnish()
+        void Furnish() { var it = FurnishSteps(); while (it.MoveNext()) { } }
+        System.Collections.IEnumerator FurnishSteps()
         {
             int mark = solids.Count; string why = "";
             bare.Clear(); for (int l = 0; l < 3; l++) hard[l].Clear();
@@ -58,8 +59,8 @@ namespace ASBO.Slice
                 furn = new MeshKit(); deco = new MeshKit(); if (solids.Count > mark) solids.RemoveRange(mark, solids.Count - mark);
                 home.spots.Clear(); home.rooms.Clear(); for (int l = 0; l < 3; l++) { clear[l].Clear(); hard[l].Clear(); cutBase[l] = -1; }
                 thin = attempt >= 6 ? 2 : attempt >= 3 ? 1 : 0;
-                FurnishOnce();
-                if (Connected(out why)) return;
+                var once = FurnishOnceSteps(); while (once.MoveNext()) yield return null;
+                if (Connected(out why)) yield break;
                 if (attempt == 7) foreach (var rr in unreached) skip.Add(rr);      // last resorts: leave the cut-off rooms bare
             }
             Debug.LogWarning($"[ASBO] home {name} [g{ground}u{upper1}s{upper2}m{(mirror ? 1 : 0)}]: still cut off after furnishing: {why}\n{dbgMap}");
@@ -129,7 +130,8 @@ namespace ASBO.Slice
             return ok;
         }
 
-        void FurnishOnce()
+        void FurnishOnce() { var it = FurnishOnceSteps(); while (it.MoveNext()) { } }
+        System.Collections.IEnumerator FurnishOnceSteps()
         {
             // materials for this house
             switch (H.era)
@@ -159,6 +161,7 @@ namespace ASBO.Slice
                 else if (r.type == "wc") WcFill(r);
                 else if (r.type == "bath") BathFill(r);
                 else if (r.type == "bed") BedFill(r);
+                yield return null;   // a room a step: the tower blocks build flats over several frames
             }
             // every room: windows dressed, radiator, ceiling light and switch; then the mess
             foreach (var r in rooms) { Dress(r); if (H.Occupied && !skip.Contains(r)) Mess(r); }

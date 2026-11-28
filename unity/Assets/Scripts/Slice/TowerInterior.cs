@@ -26,6 +26,28 @@ namespace ASBO.Slice
         public float plinth;
         /// <summary>An office block: every floor's rooms are open-plan offices.</summary>
         public bool offices;
+        /// <summary>The slowest single build step so far (one flat or store, one frame), for the perf checks.</summary>
+        public static float WorstJobMs; public static string WorstJob;
+        public static void Worst(string reset) { Debug.Log($"[ASBO] worst build step: {WorstJobMs:0.0} ms ({WorstJob}), pinch check {(HomeBuilder.PinchCheck ? "on" : "off")}"); if (reset == "reset") WorstJobMs = 0f; }
+        /// <summary>Perf test: walk up to a block as a player would and let its floors stream in; the worst frame's build time.</summary>
+        public static void Stream(string key) { var r = new GameObject("TowerStream").AddComponent<StreamRun>(); r.key = key; }
+        class StreamRun : MonoBehaviour
+        {
+            public string key;
+            System.Collections.IEnumerator Start()
+            {
+                TowerInterior ti = null; foreach (var t in All) if (t != null && (ti == null || t.block.Replace(" ", "-") == key)) ti = t;
+                var pc = FindFirstObjectByType<PlayerCtl>(); if (ti == null || pc == null) { Destroy(gameObject); yield break; }
+                pc.Teleport(ti.transform.TransformPoint(new Vector3(ti.coreX, 0.2f, -60f)), ti.transform.eulerAngles.y, 8f); yield return new WaitForSeconds(3f);
+                WorstJobMs = 0f; float t0 = Time.realtimeSinceStartup; int frames = 0; float worstFrame = 0f;
+                pc.Teleport(ti.transform.TransformPoint(new Vector3(ti.coreX, 0.2f, -3f)), ti.transform.eulerAngles.y, 8f);
+                while (Time.realtimeSinceStartup - t0 < 20f) { yield return null; frames++; worstFrame = Mathf.Max(worstFrame, Time.unscaledDeltaTime * 1000f); }
+                int built = 0; foreach (var kv in ti.floors) if (kv.Value.done) built++;
+                Debug.Log($"[ASBO] towerstream {ti.block}: {built} floors built in 20 s, worst build slice {WorstJobMs:0.0} ms ({WorstJob}), worst frame {worstFrame:0} ms over {frames} frames");
+                Destroy(gameObject);
+            }
+        }
+        public static void Pinch(string on) { HomeBuilder.PinchCheck = on == "on"; WorstJobMs = 0f; }
         public List<WinRec> wins = new List<WinRec>();
         public List<Collider> baked = new List<Collider>();
         public Home core; public bool liftBroken;
@@ -84,6 +106,7 @@ namespace ASBO.Slice
             var hh = Household.Make(50000 + seed, rng); hh.kind = Household.Kind.Couple; hh.wealth = 0.3f; hh.stuff = 0.6f; hh.family = block;
             h.H = hh; h.label = block; h.variant = "tower";
             var d = PropDoor.Make(g.transform, "door_steel", new Vector3(coreX, FloorTop, lobbyZ), 0f, "front");
+            if (d != null) d.into = 1;   // into the lobby (the block runs back from the front, +z)
             if (d != null) h.doors.Add(new Home.DoorRec { door = d, tag = "front", lv = 0, tier = rng.NextDouble() < 0.45 ? -1 : 0 });
             // the glazed screen either side of the entrance door, solid
             var gl = new GameObject("Glass"); gl.transform.SetParent(g.transform, false);
@@ -170,14 +193,33 @@ namespace ASBO.Slice
             if (best >= 0) BuildStep(best);
         }
 
-        void BuildStep(int f)
+        // a flat being built over several frames, and how long a frame may spend on it
+        System.Collections.IEnumerator running; Floor runningFl; const float BudgetMs = 8f;
+        void BuildStep(int f, bool all = false)
         {
-            if (!floors.TryGetValue(f, out var fl)) { fl = NewFloor(f); floors[f] = fl; }
-            else if (fl.next < fl.jobs.Count) { var j = fl.jobs[fl.next++]; try { if (j.kind == "flat") BuildFlat(fl, j); else BuildStore(fl, j); } catch (System.Exception e) { Debug.LogException(e); } }
+            float t0 = Time.realtimeSinceStartup;
+            if (running != null) { Advance(t0, all); return; }
+            if (!floors.TryGetValue(f, out var fl)) { fl = NewFloor(f); floors[f] = fl; Note(t0, "floor"); return; }
+            if (fl.next < fl.jobs.Count)
+            {
+                var j = fl.jobs[fl.next++];
+                if (j.kind == "flat") { running = BuildFlatSteps(fl, j); runningFl = fl; Advance(t0, all); return; }
+                try { BuildStore(fl, j); } catch (System.Exception e) { Debug.LogException(e); }
+                Note(t0, j.kind);
+            }
             if (fl.next >= fl.jobs.Count) fl.done = true;
         }
+        void Advance(float t0, bool all)
+        {
+            bool more = true;
+            try { do { more = running.MoveNext(); } while (more && (all || (Time.realtimeSinceStartup - t0) * 1000f < BudgetMs)); }
+            catch (System.Exception e) { Debug.LogException(e); more = false; }
+            Note(t0, "flat");
+            if (!more) { var fl = runningFl; running = null; runningFl = null; if (fl != null && fl.next >= fl.jobs.Count) fl.done = true; }
+        }
+        void Note(float t0, string what) { float ms = (Time.realtimeSinceStartup - t0) * 1000f; if (ms > WorstJobMs) { WorstJobMs = ms; WorstJob = what; } }
         /// <summary>Have a floor ready right now (behind the lift's fade).</summary>
-        public void BuildNow(int f) { int guard = 0; while (guard++ < 12 && !(floors.TryGetValue(f, out var fl) && fl.done)) BuildStep(f); }
+        public void BuildNow(int f) { int guard = 0; while (guard++ < 40 && !(floors.TryGetValue(f, out var fl) && fl.done)) BuildStep(f, true); }
 
         void Activate()
         {
@@ -417,7 +459,7 @@ namespace ASBO.Slice
         }
 
         // ------------------------------------------------------------------ the flats
-        void BuildFlat(Floor fl, Job j)
+        System.Collections.IEnumerator BuildFlatSteps(Floor fl, Job j)
         {
             int f = fl.f; float wf = j.xb - j.xa, df = j.zb - j.za, y0 = Yf(f), H = Hf(f);
             var fr = new GameObject("Flat" + (j.idx + 1)).transform; fr.SetParent(fl.go.transform, false);
@@ -445,7 +487,8 @@ namespace ASBO.Slice
             hb.W = wf; hb.D = df; hb.U0 = 0.12f; hb.U1 = wf - 0.12f; hb.D0 = 0.12f; hb.D1 = df - 0.12f;
             float c = H - 0.25f; hb.Y = new[] { FloorTop, FloorTop + H, FloorTop + 2 * H }; hb.C = new[] { c, c + H, c + 2 * H };
             hb.H = Household.Make(id, rng); hb.fs = spec;
-            var home = hb.Build(fr);
+            var steps = hb.BuildSteps(fr); while (steps.MoveNext()) yield return null;
+            var home = hb.Built;
             home.label = "Flat " + no; home.Attach();
             // a doormat outside, its number on the door
             var mk = new MeshKit(); float du = spec.doorU;
@@ -505,6 +548,7 @@ namespace ASBO.Slice
             door = Mathf.Clamp(door, xa + 0.55f, xb - 0.55f);
             Bx(k, wallM, j.xa, door - 0.48f, 0f, H, dz0, dz1, true); Bx(k, wallM, door + 0.48f, j.xb, 0f, H, dz0, dz1, true); Bx(k, wallM, door - 0.48f, door + 0.48f, 2.1f, H, dz0, dz1, true);
             var d = PropDoor.Make(go.transform, "door_steel", new Vector3(door, ft, (dz0 + dz1) * 0.5f), 0f, "store");
+            if (d != null) d.into = j.front ? -1 : 1;   // into the store, off the corridor
             Bx(fk, CouncilEstate.M.glow, (xa + xb) * 0.5f - 0.5f, (xa + xb) * 0.5f + 0.5f, ch - 0.05f, ch, (za + zb) * 0.5f - 0.06f, (za + zb) * 0.5f + 0.06f);
             // the home for its spots
             var home = go.AddComponent<Home>(); home.H = core != null ? core.H : Household.Make(seed, new System.Random(seed)); home.label = j.kind; home.variant = "store";

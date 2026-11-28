@@ -154,7 +154,8 @@ namespace ASBO.Slice
             Vector3 tip = cb + V(0.5f, 2.6f, 0.4f) + Quaternion.Euler(0, 0, 38f) * V(7f, 0, 0);
             k.Push(Matrix4x4.Rotate(Quaternion.identity)); k.Box(TownMats.yellow, tip + V(-0.15f, -3.2f, -0.15f), tip + V(0.15f, 0f, 0.15f)); k.Pop();
             k.Box(E.black, tip + V(-0.7f, -4.2f, -0.6f), tip + V(0.7f, -3.2f, 0.6f));
-            var cc = new GameObject("Crane"); cc.transform.SetParent(g, false); var cbx = cc.AddComponent<BoxCollider>(); cbx.center = cb + V(0, 1.4f, 0); cbx.size = V(3.6f, 2.8f, 2.8f);
+            var cc = new GameObject("Crane"); cc.transform.SetParent(g, false); var cbx = cc.AddComponent<BoxCollider>(); cbx.center = cb + V(0, 1.1f, 0); cbx.size = V(3.6f, 2.2f, 2.8f); // the deck (you can climb onto it)
+            var cab = cc.AddComponent<BoxCollider>(); cab.center = cb + V(0.95f, 2.95f, -0.65f); cab.size = V(1.2f, 1.5f, 1.2f);                                                  // and the cab on top
             // the portakabin office and the weighbridge
             var b = new Bld(g, "Scrapyard Office"); var of = R(182f, -126f, 189f, -121f);
             b.Shell(of, 0.4f, 3.1f, TownMats.metalSheet != null ? TownMats.metalSheet : E.concrete, TownMats.lobbyWall, new[] { Bld.Win(1f, 3f, 1.3f, 2.4f), Bld.Door(4.5f, 5.4f, 2.4f) }, null, null, null);

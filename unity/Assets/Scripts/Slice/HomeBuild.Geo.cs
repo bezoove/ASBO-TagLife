@@ -27,19 +27,24 @@ namespace ASBO.Slice
         Material ceilM, glassM, skirtM;
 
         // ------------------------------------------------------------------ build
-        public Home Build(Transform grp)
+        public Home Build(Transform grp) { var it = BuildSteps(grp); while (it.MoveNext()) { } return home; }
+        /// <summary>The same build in steps (layout, shell, a room's furniture at a time, the meshes), so a tower block can spread a
+        /// flat over several frames instead of stalling one. The finished home is in <see cref="Built"/>.</summary>
+        public System.Collections.IEnumerator BuildSteps(Transform grp)
         {
             CotMats.Init();
             parent = grp; if (flat) { if (fs != null && fs.house) HouseLayout(); else FlatLayout(); } else Layout(); Assign();
             ceilM = Flat(new Color(0.92f, 0.91f, 0.88f), 0.1f); glassM = CotMats.glassClear; skirtM = Flat(Shade(H.trim, 0.97f), 0.4f);
             var go = new GameObject(name); root = go.transform; root.SetParent(grp, false);
             home = go.AddComponent<Home>(); home.H = H; home.name = name;
+            yield return null;
             if (flat) { FlatSlabs(); Walls(); FlatOuter(); }
             else { Slabs(); Walls(); Stairs(); Guards(); Liners(); Facings(); }
-            Furnish();
+            yield return null;
+            var fu = FurnishSteps(); while (fu.MoveNext()) yield return null;
             Finish();
-            return home;
         }
+        public Home Built => home;
 
         // ------------------------------------------------------------------ floors and ceilings
         static List<Rect> RectMinus(Rect r, Rect v)
@@ -180,6 +185,22 @@ namespace ASBO.Slice
             Piece(flat && fs != null && fs.outside != null ? fs.outside : CouncilEstate.M.white, w.axis, s0, s1, a, b, y0, y1);
         }
 
+        /// <summary>Which way a door in a wall (axis, at) at c opens: into the property for an outside door, into the room off
+        /// a hall, landing or corridor, else into the smaller room. Returned as the door's own forward sign (see PropDoor.into).</summary>
+        int Into(char axis, float at, float c, int lv, bool outside)
+        {
+            Room Side(float off) { foreach (var r in rooms) { if (r.lv != lv) continue; float u = axis == 'u' ? c : at + off, d = axis == 'u' ? at + off : c; if (u > r.u0 && u < r.u1 && d > r.d0 && d < r.d1) return r; } return null; }
+            Room a = Side(0.45f), b = Side(-0.45f); int side;
+            bool Hallish(Room r) => r == null || r.type == "hall" || r.type == "landing" || r.type == "corridor" || r.use == "stairtop";
+            if (outside) side = a != null ? 1 : b != null ? -1 : 0;
+            else if (Hallish(a) != Hallish(b)) side = Hallish(a) ? -1 : 1;
+            else if (a == null || b == null) side = 0;
+            else side = (a.u1 - a.u0) * (a.d1 - a.d0) <= (b.u1 - b.u0) * (b.d1 - b.d0) ? 1 : -1;
+            if (side == 0) return 0;
+            // P(u, y, d) = (x0 + u or mirrored, y, -d): a 'u' wall's door faces +z = -d; a 'd' wall's faces +x = +u (or -u mirrored)
+            return axis == 'u' ? -side : (mirror ? -side : side);
+        }
+
         void MakeDoor(Wall w, (float c, float w, bool leaf, string tag) g)
         {
             bool front = g.tag == "front"; string id = front ? "door_steel" : "door";
@@ -187,6 +208,7 @@ namespace ASBO.Slice
             float yaw = w.axis == 'u' ? 0f : 90f;
             var d = PropDoor.Make(root, id, p - root.localPosition, yaw, g.tag);
             if (d == null) return;
+            d.into = Into(w.axis, w.at, g.c, w.lv, g.tag == "front" || g.tag == "back");
             var dd = new Door { lv = w.lv, axis = w.axis, at = w.at, c = g.c, leaf = d, tag = g.tag };
             doors.Add(dd);
             // door furniture: a frame (architrave) round the opening, in the trim colour
@@ -369,6 +391,7 @@ namespace ASBO.Slice
                 float dw = h.u1 - h.u0; float uc = (h.u0 + h.u1) * 0.5f;
                 Vector3 p = P(uc, Y[0], D1 + 0.02f);
                 var d = PropDoor.Make(root, "door", p - root.localPosition, 0f, "back");
+                if (d != null) d.into = Into('u', D1 - 0.3f, uc, 0, true) != 0 ? Into('u', D1 - 0.3f, uc, 0, true) : 1;
                 if (d != null) { doors.Add(new Door { lv = 0, axis = 'u', at = D1, c = uc, leaf = d, tag = "back" }); home.doors.Add(new Home.DoorRec { door = d, tag = "back", lv = 0, tier = rng.NextDouble() < 0.4 ? 0 : 1 }); }
             }
         }

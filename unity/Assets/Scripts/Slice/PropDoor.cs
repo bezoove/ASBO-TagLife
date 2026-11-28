@@ -8,6 +8,9 @@ namespace ASBO.Slice
     public class PropDoor : MonoBehaviour
     {
         public string id, lockTag; public float open; public float target; public Transform leaf;
+        /// <summary>Which side is in (the property, or the room off a hall): +1 the door's forward side, -1 behind it, 0 not set
+        /// (then it swings away from whoever opens it). Doors open inwards.</summary>
+        public int into;
         public static readonly List<PropDoor> All = new List<PropDoor>();
         void OnEnable() { All.Add(this); }
         void OnDisable() { All.Remove(this); }
@@ -33,13 +36,28 @@ namespace ASBO.Slice
             transform.localRotation = Quaternion.Euler(0, baseYaw + Mathf.SmoothStep(0, 1, open) * (id == "vault_door" ? -110f : 100f) * swing, 0);
         }
         float baseYaw = float.NaN; float swing = 1f;
+        /// <summary>A door built without a plan (the casino's back rooms): the room is the side with less floor round it; a fire
+        /// exit opens out, the way real ones do.</summary>
+        int Guess()
+        {
+            Vector3 f = transform.forward; f.y = 0f; f.Normalize(); Vector3 c = (leaf != null ? leaf.position : transform.position); c.y = transform.position.y + 1.1f;
+            float Room(float sgn)
+            {
+                Vector3 p = c + f * sgn * 1.0f; float sum = 0f;
+                foreach (var d in new[] { Vector3.forward, Vector3.back, Vector3.left, Vector3.right }) sum += Physics.Raycast(p, d, out var h, 8f, ~0, QueryTriggerInteraction.Ignore) ? h.distance : 8f;
+                return sum;
+            }
+            if (lockTag == "exit") return Physics.Raycast(c + f, Vector3.up, 6f) ? -1 : 1;
+            return Room(1f) <= Room(-1f) ? 1 : -1;
+        }
         public void Toggle(Vector3 from)
         {
             if (float.IsNaN(baseYaw)) baseYaw = transform.localEulerAngles.y;
+            if (into == 0 && id != "vault_door") into = Guess();
             if (target < 0.5f)
             {
                 // swing away from whoever's opening it
-                Vector3 fwd = transform.forward; swing = Vector3.Dot(from - transform.position, fwd) > 0f ? 1f : -1f;
+                Vector3 fwd = transform.forward; swing = into != 0 ? -into : Vector3.Dot(from - transform.position, fwd) > 0f ? 1f : -1f;
                 if (id == "vault_door") swing = 1f;
                 target = 1f;
             }

@@ -10,6 +10,7 @@ namespace ASBO.Slice
         readonly List<Rect>[] clear = { new List<Rect>(), new List<Rect>(), new List<Rect>() };
         readonly List<Rect>[] hard = { new List<Rect>(), new List<Rect>(), new List<Rect>() };
         MeshKit deco = new MeshKit(); readonly HashSet<Room> skip = new HashSet<Room>();
+        public static bool PinchCheck = true;
         void HardRect(int lv, Rect fp) { hard[lv].Add(fp); cutBase[lv] = -1; }
         Material wood, wood2, metal, black, ceramic, worktop, fabric, lino;
         public float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
@@ -92,10 +93,10 @@ namespace ASBO.Slice
         {
             if (collide && h > 0.35f)
             {
-                if (cutBase[r.lv] < 0) { Connected(out _, r.lv); cutBase[r.lv] = cutCells[r.lv]; }
+                if (PinchCheck && cutBase[r.lv] < 0) { Connected(out _, r.lv); cutBase[r.lv] = cutCells[r.lv]; }
                 hard[r.lv].Add(c.fp);
                 // the piece must leave every room enterable and not wall off more than a hand's width of floor
-                if (!Connected(out _, r.lv) || cutCells[r.lv] - cutBase[r.lv] > 8) { hard[r.lv].RemoveAt(hard[r.lv].Count - 1); return false; }
+                if (!Connected(out _, r.lv) || PinchCheck && cutCells[r.lv] - cutBase[r.lv] > 8) { hard[r.lv].RemoveAt(hard[r.lv].Count - 1); return false; }
                 cutBase[r.lv] = cutCells[r.lv];
             }
             lastCand = c; lastWall = c.wall; r.taken.Add(c.fp);

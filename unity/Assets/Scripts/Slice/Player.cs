@@ -505,17 +505,33 @@ namespace ASBO.Slice
         /// <summary>Something to climb straight ahead: a face within reach, its top between knee and head-and-a-bit high, room to stand on it.</summary>
         bool Ledge(out Vector3 top) => Ledge(out top, out _);
         public string LedgeWhy() { Ledge(out _, out var why); return why; }
+        /// <summary>Test hook: would a jump here climb (wall: the sprinting wall climb), and where to?</summary>
+        public bool LedgeTest(bool wall, out Vector3 top, out string why) => wall ? Ledge(out top, out why, 1.7f, 1.9f, 2.9f) : Ledge(out top, out why);
         float ledgeDist; Vector3 ledgeNormal;
+        static readonly RaycastHit[] rayHits = new RaycastHit[8];
+        /// <summary>The nearest thing a ray meets that isn't the player himself (his own body and colliders don't count as a wall).</summary>
+        bool NotMe(Vector3 from, Vector3 dir, out RaycastHit hit, float dist)
+        {
+            hit = default; int n = Physics.RaycastNonAlloc(from, dir, rayHits, dist, ClimbMask, QueryTriggerInteraction.Ignore); float best = 1e9f; bool got = false;
+            for (int i = 0; i < n; i++) { var h = rayHits[i]; if (h.collider == null || h.collider.transform.IsChildOf(transform) || (person != null && h.collider.transform.IsChildOf(person.transform))) continue; if (h.distance < best) { best = h.distance; hit = h; got = true; } }
+            return got;
+        }
         bool Ledge(out Vector3 top, out string why, float reach = 0.9f, float minRise = 0.45f, float maxRise = 2.35f)
         {
             top = default; why = ""; Vector3 f = transform.forward, p = transform.position;
             bool hit = false; float dist = 0f;
-            foreach (float h in new[] { 0.35f, 0.75f, 1.2f, 1.6f }) if (Physics.Raycast(p + Vector3.up * h, f, out var w, reach, ClimbMask, QueryTriggerInteraction.Ignore) && Mathf.Abs(w.normal.y) < 0.4f) { hit = true; dist = w.distance; ledgeNormal = w.normal; why = $"face {w.collider.name} at {h}m/{dist:F2}; "; break; }
+            foreach (float h in new[] { 0.35f, 0.75f, 1.2f, 1.6f }) if (NotMe(p + Vector3.up * h, f, out var w, reach) && Mathf.Abs(w.normal.y) < 0.4f) { hit = true; dist = w.distance; ledgeNormal = w.normal; why = $"face {w.collider.name} at {h}m/{dist:F2}; "; break; }
             if (!hit) { why = "no face ahead"; return false; }
             ledgeDist = dist;
             Vector3 over = p + f * (dist + 0.4f) + Vector3.up * (maxRise + 0.3f);
             if (!Physics.Raycast(over, Vector3.down, out var d, maxRise + 0.3f, ClimbMask, QueryTriggerInteraction.Ignore) || d.normal.y < 0.7f) { why += "no top"; return false; }
             float rise = d.point.y - p.y; why += $"top {rise:F2}; "; if (rise < minRise || rise > maxRise) { why += "wrong height"; return false; }
+            // a real ledge: the face stops at the top (open air just above it, between you and the top), and nothing overhead
+            // on the way up (indoors the "top" beyond a wall is the floor upstairs or the roof: that's a ceiling, not a ledge)
+            if (Physics.Raycast(p + Vector3.up * (rise + 0.45f) - f * 0.1f, f, dist + 0.3f, ClimbMask, QueryTriggerInteraction.Ignore)) { why += "wall goes on up"; return false; }
+            if (Physics.Raycast(p + Vector3.up * 1.0f, Vector3.up, rise + 0.9f, ClimbMask, QueryTriggerInteraction.Ignore)) { why += "ceiling over you"; return false; }
+            if (Physics.Raycast(p + f * Mathf.Max(0.05f, dist - 0.15f) + Vector3.up * 1.0f, Vector3.up, rise + 0.9f, ClimbMask, QueryTriggerInteraction.Ignore)) { why += "ceiling over the face"; return false; }
+            if (rise > 1.8f && Physics.Raycast(d.point + Vector3.up * 0.3f, Vector3.up, 4f, ClimbMask, QueryTriggerInteraction.Ignore)) { why += "a floor upstairs, not a wall top"; return false; }
             // something to stand on, not the top rail of a fence: the surface carries on a bit further in
             if (!Physics.Raycast(over + f * 0.35f, Vector3.down, out var d2, maxRise + 0.3f, ClimbMask, QueryTriggerInteraction.Ignore) || Mathf.Abs(d2.point.y - d.point.y) > 0.15f) { why += "too thin"; return false; }
             // room to stand up there
@@ -593,12 +609,13 @@ namespace ASBO.Slice
         {
             top = land = default; Vector3 f = transform.forward, p = transform.position;
             RaycastHit w = default; bool hit = false;
-            foreach (float h in new[] { 0.3f, 0.6f, 0.9f }) if (Physics.Raycast(p + Vector3.up * h, f, out w, 1.1f, ClimbMask, QueryTriggerInteraction.Ignore) && Mathf.Abs(w.normal.y) < 0.4f) { hit = true; break; }
+            foreach (float h in new[] { 0.3f, 0.6f, 0.9f }) if (NotMe(p + Vector3.up * h, f, out w, 1.1f) && Mathf.Abs(w.normal.y) < 0.4f) { hit = true; break; }
             if (!hit) return false;
             Vector3 face = w.point; face.y = p.y;
             // its top, just in from the face
             if (!Physics.Raycast(face + f * 0.06f + Vector3.up * 1.6f, Vector3.down, out var t, 1.6f, ClimbMask, QueryTriggerInteraction.Ignore)) return false;
             float rise = t.point.y - p.y; if (rise < 0.4f || rise > 1.25f) return false;
+            if (Physics.Raycast(p + Vector3.up * (rise + 0.4f), f, w.distance + 0.2f, ClimbMask, QueryTriggerInteraction.Ignore)) return false;   // a wall carries on up past it: not something to vault
             // thin: the far side drops away again within half a metre
             float thick = -1f;
             for (float s = 0.12f; s <= 0.5f; s += 0.1f)

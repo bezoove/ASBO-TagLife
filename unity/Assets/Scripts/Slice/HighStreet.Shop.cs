@@ -236,6 +236,17 @@ namespace ASBO.Slice
                 Vector3 p = wl.ax == 'x' ? P(gp.c, Yf[wl.lv], wl.at) : P(wl.at, Yf[wl.lv], gp.c);
                 float yaw = wl.ax == 'x' ? 0f : 90f;
                 var d = PropDoor.Make(root, id, p, yaw, gp.tag); if (d == null) return;
+                {
+                    // inwards: into the shop from the street, into a room off a passage or the stairs, else the smaller room
+                    Room R(float off) { foreach (var r in rooms) if (r.lv == wl.lv && (wl.ax == 'x' ? r.Has(gp.c, wl.at + off) : r.Has(wl.at + off, gp.c))) return r; return null; }
+                    Room ra = R(0.45f), rb = R(-0.45f); int side;
+                    bool Pass(Room r) => r == null || r.type == "hall" || r.type == "landing" || r.type == "stairs" || r.type == "corridor" || r.type == "passage";
+                    if (gp.tag == "shopfront" || gp.tag == "back" || gp.tag == "front") side = ra != null && rb == null ? 1 : rb != null && ra == null ? -1 : 0;
+                    else if (Pass(ra) != Pass(rb)) side = Pass(ra) ? -1 : 1;
+                    else side = ra != null && rb != null ? ((ra.lx1 - ra.lx0) * (ra.d1 - ra.d0) <= (rb.lx1 - rb.lx0) * (rb.d1 - rb.d0) ? 1 : -1) : 0;
+                    // P(lx, y, d) = (x0 + lx, y, -d): an 'x' wall's door faces +z = -d, the other kind faces +x = +lx
+                    d.into = wl.ax == 'x' ? -side : side;
+                }
                 home.doors.Add(new Home.DoorRec { door = d, tag = gp.tag, lv = wl.lv, tier = shopfront ? 1 : gp.tag == "back" ? 1 : -1 });
             }
 
