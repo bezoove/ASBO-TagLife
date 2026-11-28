@@ -281,11 +281,39 @@ namespace ASBO.Slice
             RoomGlow();
             if (Time.time < nextCull) return; nextCull = Time.time + 0.5f + Random.value * 0.3f;
             var cam = Camera.main; if (cam == null) return;
+            if (!found) Find();
             float d = Vector3.Distance(cam.transform.position, transform.TransformPoint(centre));
-            bool near = d < 45f, mid = d < 70f;
+            // the inside is only worth drawing when you could actually see into it: a peek through the window from the path, or
+            // stood inside. Measured from the Hawthorn street, the houses' furniture and inner doors were 1,200 of 4,400 draws.
+            bool near = d < radius + 12f, mid = d < radius + 30f;
             if (furnGo != null && furnGo.activeSelf != near) furnGo.SetActive(near);
             if (interiorGos != null) foreach (var g in interiorGos) if (g != null && g.activeSelf != mid) g.SetActive(mid);
-            if (!entered && near) { }
+            if (nearGos != null) foreach (var g in nearGos) if (g != null && g.activeSelf != near) g.SetActive(near);
+            if (innerLeaves != null && leavesOn != near) { leavesOn = near; foreach (var r in innerLeaves) if (r != null) r.enabled = near; }
+        }
+
+        // the baked scene doesn't keep Setup's links, so find the parts by name; inner doors are the ones well inside the footprint
+        // (only their look goes; their colliders and logic stay)
+        [System.NonSerialized] bool found, leavesOn = true; [System.NonSerialized] GameObject[] nearGos; [System.NonSerialized] List<Renderer> innerLeaves;
+        void Find()
+        {
+            found = true; var list = new List<GameObject>(); var midList = new List<GameObject>(); bool linked = interiorGos != null;
+            foreach (Transform t in transform)
+            {
+                if (furnGo == null && t.name == "Furniture") furnGo = t.gameObject;
+                else if (!linked && t.name == "Deco") list.Add(t.gameObject);
+                else if (!linked && t.name == "Trim") midList.Add(t.gameObject);
+            }
+            if (list.Count > 0) nearGos = list.ToArray();
+            if (midList.Count > 0) interiorGos = midList.ToArray();
+            if (zoneRects.Count == 0) return;
+            var z = zoneRects[0]; innerLeaves = new List<Renderer>();
+            foreach (var pd in GetComponentsInChildren<PropDoor>(true))
+            {
+                Vector3 lp = transform.InverseTransformPoint(pd.transform.position);
+                if (lp.x < z.xMin + 0.45f || lp.x > z.xMax - 0.45f || lp.z < z.yMin + 0.45f || lp.z > z.yMax - 0.45f) continue;
+                innerLeaves.AddRange(pd.GetComponentsInChildren<Renderer>(true));
+            }
         }
     }
 

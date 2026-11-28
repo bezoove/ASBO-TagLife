@@ -654,7 +654,9 @@ namespace ASBO.Slice
             // the top deck's lamps
             foreach (float x in new[] { L * 0.4f, L * 0.75f }) foreach (float z in new[] { -D * 0.33f, -D * 0.67f })
                 { k.Cyl(lampCol, V(x, yl[4], z), 0.08f, 6f, 6); a.detail.Box(glow, V(x - 0.35f, yl[4] + 5.85f, z - 0.15f), V(x + 0.35f, yl[4] + 5.85f + 0.15f, z + 0.15f)); }
-            k.Box(concrete, V(-0.1f, top, -D - 0.1f), V(L + 0.1f, top + 0.15f, 0.1f));
+            // the coping along the top of the parapet (the deck's open to the sky)
+            k.Box(concrete, V(-0.1f, top, -0.5f), V(L + 0.1f, top + 0.15f, 0.1f)); k.Box(concrete, V(-0.1f, top, -D - 0.1f), V(L + 0.1f, top + 0.15f, -D + 0.5f));
+            k.Box(concrete, V(-0.1f, top, -D + 0.5f), V(0.5f, top + 0.15f, -0.5f)); k.Box(concrete, V(L - 0.5f, top, -D + 0.5f), V(L + 0.1f, top + 0.15f, -0.5f));
 
             // ---- things to do in it: the pay machine to jemmy, a bin on every deck, notices, somebody's bag stashed up top, a trolley, a mattress
             var hg = new GameObject("Car Park").transform; hg.SetParent(a.root, false); hg.localPosition = a.f.GetColumn(3); hg.localRotation = a.f.rotation;

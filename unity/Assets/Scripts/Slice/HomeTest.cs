@@ -170,6 +170,79 @@ namespace ASBO.Slice
             Debug.Log($"[ASBO] doorswing: {set}/{all} doors know their way in (unset: {string.Join(", ", tags)}); outside doors opening the wrong way: {wrong}/{outside} [{string.Join(" | ", bad)}]");
         }
 
+        /// <summary>Pictures of the crouch: standing for comparison, crouched still from the side, front and back, and sneaking along.</summary>
+        /// <summary>Walk the fire escape: flood from the ground at its foot (a player-sized capsule, stepping like the controller) and see how high it gets.</summary>
+        public static void FireEscapeWalk()
+        {
+            Vector3 c = Dressing.FireEscapeAt; if (c == Vector3.zero) { Debug.Log("[ASBO] fewalk: no fire escape"); return; }
+            const float cs = 0.1f; var seen = new System.Collections.Generic.HashSet<long>(); var q = new System.Collections.Generic.Queue<Vector3>(); float top = -99f; int n = 0;
+            Vector3 seed = c + Vector3.right * 3.3f; if (Physics.Raycast(seed + Vector3.up * 2f, Vector3.down, out var g0, 4f, ~0, QueryTriggerInteraction.Ignore)) seed.y = g0.point.y;
+            q.Enqueue(seed); int guard = 0;
+            while (q.Count > 0 && guard++ < 600000)
+            {
+                var p = q.Dequeue(); long key = ((long)Mathf.RoundToInt((p.x - c.x + 50f) / cs) * 2048 + Mathf.RoundToInt((p.z - c.z + 50f) / cs)) * 256 + Mathf.RoundToInt((p.y + 5f) / 0.3f);
+                if (!seen.Add(key)) continue; n++; top = Mathf.Max(top, p.y - c.y);
+                foreach (var dv in new[] { new Vector3(cs, 0, 0), new Vector3(-cs, 0, 0), new Vector3(0, 0, cs), new Vector3(0, 0, -cs) })
+                {
+                    Vector3 np = p + dv; if (Mathf.Abs(np.x - c.x) > 5f || Mathf.Abs(np.z - c.z) > 5f) continue;
+                    if (!Physics.Raycast(np + Vector3.up * 0.45f, Vector3.down, out var h, 1.2f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    float gy = h.point.y; if (gy - p.y > 0.35f || p.y - gy > 0.7f) continue;
+                    if (Physics.CheckCapsule(new Vector3(np.x, gy + 0.65f, np.z), new Vector3(np.x, gy + 1.5f, np.z), 0.28f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    q.Enqueue(new Vector3(np.x, gy, np.z));
+                }
+            }
+            Debug.Log($"[ASBO] fewalk: from the ground at the foot, got {top:0.0} m up (top landing about {Dressing.FireEscapeTop - 1.4f:0.0} m) over {n} cells");
+        }
+
+        /// <summary>Measure the fire escape kit pieces as placed: the landing's floor height and any gaps (the stair hatch) along it, and the stair
+        /// flight's top surface profile (which end is low, where it starts and ends), in the escape's own along-the-wall axis.</summary>
+        public static void FireEscapeMeasure()
+        {
+            var dr = GameObject.Find("Dressing"); if (dr == null) return;
+            foreach (Transform t in dr.transform)
+            {
+                if (!(t.name.StartsWith("fe_platform") || t.name.StartsWith("fe_stairs"))) continue;
+                Vector3 o = t.position, al = t.right, dep = t.forward; var sb = new System.Text.StringBuilder($"[ASBO] femeasure {t.name} at {o} scale {t.localScale.y:0.00} right {al} fwd {dep}: ");
+                foreach (float dz in new[] { -0.4f, 0f, 0.4f })
+                {
+                    sb.Append($" depth {dz}: ");
+                    for (float a = -3f; a <= 3.01f; a += 0.25f)
+                    {
+                        Vector3 p = o + al * a + dep * dz + Vector3.up * 6f; string v = ".";
+                        var hits = Physics.RaycastAll(p, Vector3.down, 12f, ~0, QueryTriggerInteraction.Ignore); float best = -99f;
+                        foreach (var h in hits) if (h.collider.transform.IsChildOf(t)) best = Mathf.Max(best, h.point.y - o.y);
+                        if (best > -90f) v = best.ToString("0.00");
+                        sb.Append(v + " ");
+                    }
+                }
+                Debug.Log(sb.ToString());
+            }
+        }
+
+        public static void CrouchShots() { new GameObject("CrouchShots").AddComponent<RunCrouch>(); }
+        class RunCrouch : MonoBehaviour
+        {
+            IEnumerator Start()
+            {
+                var pc = FindFirstObjectByType<PlayerCtl>(); if (pc == null) { Destroy(gameObject); yield break; }
+                Vector3 at = new Vector3(-96f, 12.15f, 158f);   // the car park's roof deck: flat, empty, nobody wandering into shot
+                pc.Teleport(at, 90f, 10f); yield return new WaitForSeconds(2.5f);
+                Debug.Log($"[ASBO] crouchshots: standing at {pc.transform.position}, grounded {pc.GetComponent<CharacterController>().isGrounded}");
+                void Shot(Vector3 off, string n) { Vector3 p = pc.transform.position, f = pc.transform.forward, r = pc.transform.right; Vector3 c = p + f * off.z + r * off.x + Vector3.up * off.y; Vector3 l = p + Vector3.up * 0.75f; DebugCmd.ShotAt(c.x, c.y, c.z, l.x, l.y, l.z, n); }
+                Shot(new Vector3(2.6f, 1.1f, 0.3f), "cr_stand_side"); yield return new WaitForSeconds(0.3f);
+                PlayerCtl.crouchTap = true; yield return new WaitForSeconds(1.2f);
+                Shot(new Vector3(2.6f, 1.0f, 0.3f), "cr_side"); yield return new WaitForSeconds(0.3f);
+                Shot(new Vector3(0.3f, 1.0f, 2.6f), "cr_front"); yield return new WaitForSeconds(0.3f);
+                Shot(new Vector3(-0.5f, 1.3f, -2.6f), "cr_back"); yield return new WaitForSeconds(0.3f);
+                PlayerCtl.TestInput = new Vector2(0f, 0.6f); yield return new WaitForSeconds(1.4f);
+                Shot(new Vector3(2.6f, 1.0f, 0.6f), "cr_move_side"); yield return new WaitForSeconds(0.25f);
+                Shot(new Vector3(0.4f, 1.0f, 3.2f), "cr_move_front"); yield return new WaitForSeconds(0.25f);
+                PlayerCtl.TestInput = null; PlayerCtl.crouchTap = true;
+                Debug.Log($"[ASBO] crouchshots done, crouched now {pc.Crouched}");
+                Destroy(gameObject);
+            }
+        }
+
         public static void ReachLockups() { new GameObject("LockupReach").AddComponent<RunLockups>(); }
         class RunLockups : MonoBehaviour
         {

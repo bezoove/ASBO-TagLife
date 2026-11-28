@@ -301,8 +301,11 @@ namespace ASBO.Slice
             fg ??= GetComponentInChildren<FootGround>(); if (fg != null) fg.airborne = airT > 0.06f || vy > 1f;
             if (fg != null)
             {
-                // crouched: a touch lower, head up and looking where you're heading (not down at the floor)
-                fg.lookW = crouched ? 0.9f : 0f; fg.lowerBy = crouched ? 0.07f : 0f; fg.leanFwd = crouched ? (vel.sqrMagnitude > 0.25f ? 0f : -12f) : 0f;
+                // crouched: head up and looking where you're heading (not down at the floor)
+                bool sneaking = crouched && vel.sqrMagnitude > 0.25f;
+                // one sneak, still or moving: on the move the clip stands taller, so the hips drop and the body leans into it; still it's
+                // already low, so it just tips forward a little (not back on its heels)
+                fg.lookW = crouched ? 0.9f : 0f; fg.lowerBy = sneaking ? 0.22f : 0f; fg.leanFwd = sneaking ? 16f : crouched ? 7f : 0f;
                 Vector3 lf = vel.sqrMagnitude > 0.25f ? vel.normalized : transform.forward;
                 fg.lookAt = transform.position + lf * 4f + Vector3.up * 0.95f;
             }

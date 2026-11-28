@@ -277,6 +277,7 @@ namespace ASBO.Slice
         /// up the back of Kestrel Parade, pipework along the back of the mill, the iron-bound double door in the keep, and a
         /// ruined outer wall with a tower stump on the castle hill.
         /// </summary>
+        public static Vector3 FireEscapeAt; public static float FireEscapeTop;
         static void Kits()
         {
             if (Resources.Load<GameObject>("Props/chainlink_double") == null) { Debug.Log("[ASBO] kits: not in this build"); return; }
@@ -308,18 +309,60 @@ namespace ASBO.Slice
                 return top;
             }
             // ---- a fire escape on a wall facing n: a landing per floor, stairs between, the drop ladder under the first
+            // the real shape to walk on (the low-detail mesh), instead of the importer's one box round the lot
+            void MeshCol(GameObject g)
+            {
+                if (g == null) return;
+                foreach (var c in g.GetComponentsInChildren<Collider>()) Object.Destroy(c);
+                MeshFilter mf = null; foreach (var f in g.GetComponentsInChildren<MeshFilter>()) { if (f.sharedMesh == null) continue; if (mf == null || f.name.EndsWith("_LOD1")) mf = f; }
+                if (mf != null) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; }
+            }
             void FireEscape(Vector3 at, Vector3 n, float first, float storey)
             {
                 float top = WallTop(at, n); if (top < first + 1f) return;
-                Vector3 along = Vector3.Cross(Vector3.up, n); float yaw = Mathf.Atan2(-along.z, along.x) * Mathf.Rad2Deg;
-                Vector3 c = at + n * 0.7f; int k = 0;
-                for (float y = first; y < top - 1.4f; y += storey, k++)
+                Vector3 A = Vector3.Cross(Vector3.up, n); float yaw = Mathf.Atan2(-A.z, A.x) * Mathf.Rad2Deg;
+                Vector3 c = at + n * 0.7f;
+                var levels = new System.Collections.Generic.List<float>(); for (float y = first; y < top - 1.4f; y += storey) levels.Add(y);
+                if (levels.Count == 0) return;
+                // the kit, measured: a landing's floor is 0.76 above its base, 4.8 long; a flight climbs from 0.28 to 3.64 (unscaled) over 2.5 m,
+                // rising towards its own -x; the landing's grating has holes in its mesh, so the floors are solid boxes of our own
+                const float floorUp = 0.76f, lo = 0.28f, hi = 3.64f, run = 2.5f, half = 2.4f;
+                var solid = new GameObject("Fire escape (walk)").transform; solid.SetParent(root, false);
+                void Box(Vector3 centre, Vector3 size, Quaternion q) { var g = new GameObject("c"); g.transform.SetParent(solid, false); g.transform.position = centre; g.transform.rotation = q; g.AddComponent<BoxCollider>().size = size; }
+                Quaternion face = Quaternion.LookRotation(n);
+                float groundY = Physics.Raycast(c + Vector3.up * 1.5f, Vector3.down, out var gh, 4f, Mask, QueryTriggerInteraction.Ignore) ? gh.point.y : c.y;
+                // the flights zig-zag up the front, just outside the landings (a flight is as wide as a landing is deep, so it can't sit on one);
+                // flight k climbs from the landing below (the ground for the first) to landing k, leaving and arriving through a gap in the outer rail
+                Vector3 o = c + n * 1.38f;
+                var openAt = new float[levels.Count];
+                for (int k = 0; k < levels.Count; k++)
                 {
-                    Put("fe_platform", c + Vector3.up * y, yaw, 1f, false); Put("fe_railing", c + Vector3.up * y, yaw, 1f, false);
-                    if (y + storey < top - 1.4f) { var st = Put("fe_stairs", c + Vector3.up * y + along * 0.8f, yaw, 1f, false); if (st != null) st.transform.localScale = new Vector3(1f, storey / 4.01f, 1f); }
+                    const float dir = 1f; float aLo = -1.25f, aHi = 1.25f;   // all climb the same way, a storey apart: plenty of headroom
+                    float b = k == 0 ? groundY : levels[k - 1] + floorUp + c.y, t = levels[k] + floorUp + c.y, sy = (t - b) / (hi - lo);
+                    var st = Put("fe_stairs", Vector3.zero, dir < 0 ? yaw : yaw + 180f, 1f, false);
+                    if (st != null) { st.transform.position = new Vector3(o.x, b - lo * sy, o.z); st.transform.localScale = new Vector3(1f, sy, 1f); foreach (var col in st.GetComponentsInChildren<Collider>()) Object.Destroy(col); }
+                    Vector3 lowP = new Vector3(0, b, 0) + FlatV(o + A * aLo), highP = new Vector3(0, t, 0) + FlatV(o + A * aHi), d = highP - lowP;
+                    var q = Quaternion.LookRotation(d, Vector3.up); Box((lowP + highP) * 0.5f - q * Vector3.up * 0.06f, new Vector3(1.32f, 0.12f, d.magnitude + 0.3f), q);
+                    // a rail up the outside of the flight
+                    Vector3 rl0 = lowP + n * 0.66f, rl1 = highP + n * 0.66f; var rq = Quaternion.LookRotation(rl1 - rl0, Vector3.up); Box((rl0 + rl1) * 0.5f + Vector3.up * 0.55f, new Vector3(0.06f, 1.1f, (rl1 - rl0).magnitude), rq);
+                    openAt[k] = aHi;   // landing k's way on and off is at this end
                 }
-                if (k > 0) { var l = Put("fe_ladder", c + along * 2.0f + Vector3.up * 0.9f, yaw, 1f, false); if (l != null) l.transform.localScale = new Vector3(1f, (first - 0.9f) / 6.47f, 1f); }
+                for (int k = 0; k < levels.Count; k++)
+                {
+                    float y = levels[k] + c.y;
+                    var pl = Put("fe_platform", c + Vector3.up * levels[k], yaw, 1f, false); if (pl != null) foreach (var col in pl.GetComponentsInChildren<Collider>()) Object.Destroy(col);
+                    var rl = Put("fe_railing", c + Vector3.up * levels[k], yaw, 1f, false); if (rl != null) foreach (var col in rl.GetComponentsInChildren<Collider>()) Object.Destroy(col);
+                    Box(FlatV(c + n * 0.06f) + Vector3.up * (y + floorUp - 0.04f), new Vector3(half * 2f, 0.08f, 1.45f), face);   // reaching out to meet the flights
+                    // the outer rail, open where the flights meet the landing; rails across both ends
+                    // on at the east end (from the flight below), off at the west end (to the next one up; the top landing has none)
+                    bool up = k < levels.Count - 1;
+                    var segs = up ? new[] { (-half, -1.8f), (-0.7f, 0.7f), (1.8f, half) } : new[] { (-half, 0.7f), (1.8f, half) };
+                    foreach (var (s0, s1) in segs) if (s1 - s0 > 0.1f) Box(FlatV(c + A * ((s0 + s1) * 0.5f) + n * 0.68f) + Vector3.up * (y + floorUp + 0.55f), new Vector3(s1 - s0, 1.1f, 0.06f), face);
+                    foreach (float e in new[] { -half, half }) Box(FlatV(c + A * e) + Vector3.up * (y + floorUp + 0.55f), new Vector3(0.06f, 1.1f, 1.36f), face);
+                }
+                FireEscapeAt = c; FireEscapeTop = levels[levels.Count - 1] + floorUp;
             }
+            static Vector3 FlatV(Vector3 v) => new Vector3(v.x, 0f, v.z);
             // ---- a drainpipe from the gutter to the ground, clipped every couple of metres, a shoe at the bottom
             void Drain(Vector3 at, Vector3 n)
             {

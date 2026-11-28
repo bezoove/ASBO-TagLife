@@ -263,6 +263,34 @@ namespace ASBO.Slice
         /// <summary>The ambulance model parked up: side, front three-quarter, and looking in through its open back doors.</summary>
         public static void AmbLook() { new GameObject("AmbLook").AddComponent<AmbLookRun>(); }
         /// <summary>Climb test: in front of a precinct planter (a vault) and the Kestrel lock-ups' yard wall... press jump, see where you end up.</summary>
+        /// <summary>What's being drawn from a spot, by group: every visible renderer counted with its sub-meshes (and whether it casts shadows),
+        /// grouped by the object two levels down from the scene root.</summary>
+        public static void DrawsHere(string where) { new GameObject("DrawsHere").AddComponent<DrawsHereRun>().where = where; }
+        public class DrawsHereRun : MonoBehaviour
+        {
+            public string where;
+            System.Collections.IEnumerator Start()
+            {
+                var pc = FindFirstObjectByType<PlayerCtl>(); var a = where.Split(',');
+                if (pc != null && a.Length >= 3) { pc.Teleport(new Vector3(float.Parse(a[0]), 0.15f, float.Parse(a[1])), float.Parse(a[2])); yield return new WaitForSeconds(2.5f); }
+                var by = new Dictionary<string, (int n, int sub, int shad, int tris)>(); int total = 0, totalSub = 0;
+                foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                {
+                    if (r == null || !r.enabled || !r.isVisible || !r.gameObject.activeInHierarchy) continue;
+                    int sub = r.sharedMaterials.Length; int tris = 0; var mf = r.GetComponent<MeshFilter>(); if (mf != null && mf.sharedMesh != null) tris = (int)(mf.sharedMesh.GetIndexCount(0) / 3);
+                    var t = r.transform; var path = new List<string>(); for (var q = t; q != null; q = q.parent) path.Insert(0, q.name);
+                    string key = path.Count > 2 ? path[1] + "/" + System.Text.RegularExpressions.Regex.Replace(path[2], @"[\d_ ()]+(Clone)?$", "") : string.Join("/", path);
+                    if (a.Length >= 4) { if (key != a[3].Replace('-', ' ')) continue; key = string.Join("/", path.GetRange(3, Mathf.Min(2, path.Count - 3))) + " [" + string.Join(",", System.Array.ConvertAll(r.sharedMaterials, m => m ? m.name : "-")).Substring(0, 0) + sub + "m]"; key = System.Text.RegularExpressions.Regex.Replace(key, @"\d+", "#"); }
+                    (int n, int sub, int shad, int tris) v = by.TryGetValue(key, out var e) ? e : (0, 0, 0, 0); by[key] = (v.n + 1, v.sub + sub, v.shad + (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off ? sub : 0), v.tris + tris);
+                    total++; totalSub += sub;
+                }
+                var rows = new List<string>(); foreach (var kv in by) rows.Add($"{kv.Value.sub,5} ({kv.Value.n} r, {kv.Value.shad} shadow, {kv.Value.tris / 1000}k) {kv.Key}");
+                rows.Sort((x, y) => string.CompareOrdinal(y.Substring(0, 5), x.Substring(0, 5)));
+                Debug.Log($"[ASBO] draws here {where}: {total} renderers, {totalSub} sub-meshes | " + string.Join(" | ", rows.GetRange(0, Mathf.Min(22, rows.Count))));
+                Destroy(gameObject);
+            }
+        }
+
         public static void ClimbTest() { new GameObject("ClimbTest").AddComponent<ClimbTestRun>(); }
         /// <summary>Gangs: a look at the Kestrel Crew at their cage, a rider going by, then hang about till they come for you; then a go on the wow.</summary>
         public static void GangTest() { new GameObject("GangTest").AddComponent<GangTestRun>(); }
