@@ -22,6 +22,8 @@ namespace ASBO.Slice
             string key = "flat|" + c.ToString() + smooth; if (mats.TryGetValue(key, out var m)) return m;
             m = Gfx.Mat(c, null, smooth); MeshKit.Tile[m] = 1f; mats[key] = m; return m;
         }
+        /// <summary>A plain colour with its own smoothness and metalness (chrome, gloss, glass), cached.</summary>
+        public static Material FlatMetal(Color c, float smooth, float metal) => FlatM(c, smooth, metal);
         public static Color Shade(Color c, float f) => new Color(Mathf.Clamp01(c.r * f), Mathf.Clamp01(c.g * f), Mathf.Clamp01(c.b * f), 1f);
 
         Material ceilM, glassM, skirtM;

@@ -271,8 +271,43 @@ namespace ASBO.Slice
             {
                 Vector3 t = route[wp];
                 if ((t - transform.position).WithY(0).magnitude < 0.3f) wp = (wp + 1) % route.Count;
-                else Step(t, speed);
+                else { var go = RouteAround(t); if (go.HasValue) Step(go.Value, speed); else Animate(0f); }
             }
+        }
+
+        // ------------------------------------------------------------------ walkers on a fixed route step round cars (they used to walk straight through)
+        float avoidT; Vector3? detour; float detourUntil;
+        static readonly RaycastHit[] carHits = new RaycastHit[6];
+        /// <summary>Where to head for the route point t: straight there, a step to one side of a car in the way, or nowhere (wait).</summary>
+        Vector3? RouteAround(Vector3 t)
+        {
+            if (detour.HasValue && Time.time < detourUntil && (detour.Value - transform.position).WithY(0).sqrMagnitude > 0.09f) return detour.Value;
+            detour = null;
+            if (Time.time < avoidT) return t; avoidT = Time.time + 0.2f;
+            Vector3 d = (t - transform.position).WithY(0); float dist = d.magnitude; if (dist < 0.05f) return t; d /= dist;
+            if (!CarAhead(d, Mathf.Min(1.8f, dist + 0.3f), out bool moving)) return t;
+            if (moving) { avoidT = Time.time + 0.5f; return null; } // a car going past: wait for it
+            foreach (float a in new[] { 40f, -40f, 75f, -75f, 110f, -110f })
+            {
+                var r = Quaternion.Euler(0f, a, 0f) * d;
+                if (!CarAhead(r, 1.6f, out _)) { detour = transform.position + r * 1.4f; detourUntil = Time.time + 1.6f; return detour.Value; }
+            }
+            avoidT = Time.time + 0.6f; return null;
+        }
+        bool CarAhead(Vector3 dir, float len, out bool moving)
+        {
+            moving = false;
+            int n = Physics.SphereCastNonAlloc(transform.position + Vector3.up * 0.8f, 0.3f, dir, carHits, len, ~(1 << RagdollLayer), QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var c = carHits[i].collider; if (c == null || c.transform.IsChildOf(transform)) continue;
+                var rb = c.attachedRigidbody;
+                bool car = c.gameObject.layer == VehicleLayer || c.name.StartsWith("Parked ") || c.name.StartsWith("Wreck ") || (rb != null && rb.mass > 400f);
+                if (!car) continue;
+                moving = rb != null && !rb.isKinematic && rb.linearVelocity.sqrMagnitude > 1f || c.GetComponentInParent<TrafficCar>() is TrafficCar tc && tc.Speed > 1f;
+                return true;
+            }
+            return false;
         }
 
         void LateUpdate()

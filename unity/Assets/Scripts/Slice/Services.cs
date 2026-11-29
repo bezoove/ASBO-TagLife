@@ -164,9 +164,12 @@ namespace ASBO.Slice
             for (int i = 0; i < 2; i++) { float cx = 234f + i * 10f; b.Box(TownMats.yellow, V(cx - 2.6f, 0.06f, -13.5f), V(cx - 2.5f, 0.065f, 3.5f)); b.Box(TownMats.yellow, V(cx + 2.5f, 0.06f, -13.5f), V(cx + 2.6f, 0.065f, 3.5f)); }
             for (int i = 0; i < 12; i++)
             {
-                float z = -12f + i * 1.2f; b.Box(TownMats.steel, V(228.3f, 0.05f, z), V(228.9f, 2.1f, z + 1.1f));
-                b.Box(TownMats.hiVis != null ? TownMats.hiVis : E.white, V(228.9f, 0.9f, z + 0.25f), V(229.2f, 1.7f, z + 0.85f)); // a tunic on its hook
-                b.Box(TownMats.yellow, V(228.95f, 1.85f, z + 0.35f), V(229.25f, 2.05f, z + 0.75f)); // a helmet on the shelf
+                float z = -12f + i * 1.2f; b.Box(TownMats.steel, V(228.3f, 0.05f, z), V(228.4f, 2.3f, z + 1.1f)); b.Box(TownMats.steel, V(228.3f, 0.05f, z), V(228.9f, 2.3f, z + 0.04f)); b.Box(TownMats.steel, V(228.3f, 1.84f, z), V(228.9f, 1.87f, z + 1.1f)); b.Box(TownMats.steel, V(228.3f, 2.26f, z), V(228.9f, 2.3f, z + 1.1f)); // an open kit bay: back, side, helmet shelf, top
+                if (!b.Fx("fire_kit", V(228.95f, 0.05f, z + 0.55f), 90f))
+                {
+                    b.Box(TownMats.hiVis != null ? TownMats.hiVis : E.white, V(228.9f, 0.9f, z + 0.25f), V(229.2f, 1.7f, z + 0.85f)); // a tunic on its hook
+                    b.Box(TownMats.yellow, V(228.95f, 1.85f, z + 0.35f), V(229.25f, 2.05f, z + 0.75f)); // a helmet on the shelf
+                }
             }
             b.Solid(V(228.3f, 0f, -12f), V(229.25f, 2.1f, 2.4f));
             for (int i = 0; i < 3; i++) { var c = V(249.5f, 1.2f, -10f + i * 2.2f); b.Box(door, c - V(0.15f, 0.6f, 0.6f), c + V(0.15f, 0.6f, 0.6f)); }

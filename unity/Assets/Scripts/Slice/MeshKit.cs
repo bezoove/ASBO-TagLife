@@ -135,6 +135,26 @@ namespace ASBO.Slice
                 for (int k = 0; k < seg; k++) { Tri(m, idx[i, k], idx[i + 1, k], idx[i + 1, k + 1]); Tri(m, idx[i, k], idx[i + 1, k + 1], idx[i, k + 1]); }
         }
 
+        /// <summary>A modelled piece (see Fixtures) in this kit's current frame, through local (scale, mirror): its triangles go into
+        /// the sub-mesh of the material given, with planar UVs in metres like every box.</summary>
+        public void AddTris(Material m, Vector3[] p, Vector3[] n, int[] tris, Matrix4x4 local)
+        {
+            if (m == null || tris == null || tris.Length == 0) return;
+            float s = 1f / TileOf(m); bool flip = local.determinant < 0f;
+            var map = new Dictionary<int, int>(); var t = T(m); var nm = local.inverse.transpose;
+            int Get(int i)
+            {
+                if (map.TryGetValue(i, out int j)) return j;
+                Vector3 lp = local.MultiplyPoint3x4(p[i]); Vector3 ln = nm.MultiplyVector(n[i]).normalized;
+                j = Vert(lp, ln, Planar(lp, ln, s)); map[i] = j; return j;
+            }
+            for (int k = 0; k + 2 < tris.Length; k += 3)
+            {
+                int a = Get(tris[k]), b = Get(tris[k + 1]), c = Get(tris[k + 2]);
+                if (flip) { t.Add(a); t.Add(c); t.Add(b); } else { t.Add(a); t.Add(b); t.Add(c); }
+            }
+        }
+
         public GameObject Build(string name, Transform parent, bool collider, ShadowCastingMode shadows = ShadowCastingMode.On, bool recalcNormals = false)
         {
             if (V.Count == 0) return null;

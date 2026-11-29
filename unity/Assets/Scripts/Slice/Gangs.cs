@@ -172,7 +172,7 @@ namespace ASBO.Slice
             if (GUI.Button(new Rect(x, y, w, h), "Whack  £10  (sorts your head right out)", st)) Buy(Drugs.Kind.Whack, 10f);
             if (GUI.Button(new Rect(x, y + h + 4, w, h), "Fizz  £10  (gets you going)", st)) Buy(Drugs.Kind.Fizz, 10f);
             if (GUI.Button(new Rect(x, y + (h + 4) * 2, w, h), "Wow  £15  (you'll see things)", st)) Buy(Drugs.Kind.Wow, 15f);
-            if (GUI.Button(new Rect(x, y + (h + 4) * 3, w, h), "Got any work?", st)) { int g = menuGang; menuGang = -1; Missions.OfferFrom(g); }
+            if (Missions.Enabled && GUI.Button(new Rect(x, y + (h + 4) * 3, w, h), "Got any work?", st)) { int g = menuGang; menuGang = -1; Missions.OfferFrom(g); }
             if (join && GUI.Button(new Rect(x, y + (h + 4) * 4, w, h), "I want in. Proper.", st)) { int g = menuGang; menuGang = -1; Crews.Join(g); }
             if (GUI.Button(new Rect(x, y + (h + 4) * (join ? 5 : 4), w, h), "Nothing. Laters.", st)) menuGang = -1;
         }

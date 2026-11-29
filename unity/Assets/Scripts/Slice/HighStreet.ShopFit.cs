@@ -179,6 +179,46 @@ namespace ASBO.Slice
             Material Flat(Color c, float s = 0.35f) => HomeBuilder.Flat(c, s);
             Material Wood(Color c) => HomeBuilder.Surf("coated_pine", 1f, c, 0.3f);
             Material Fab(Color c) => HomeBuilder.Surf("fabric_wool", 0.6f, c, 0.1f);
+            // ---- the modelled pieces (Fixtures): local frame as above, front out from the wall (+z)
+            Material Chrome => HomeBuilder.FlatMetal(new Color(0.78f, 0.8f, 0.83f), 0.92f, 1f);
+            Material Gloss(Color c) => HomeBuilder.FlatMetal(c, 0.85f, 0f);
+            bool Fx(string n, System.Func<string, Material> m, float x, float y, float z, float sx = 1f, float sy = 1f, float sz = 1f, float yaw = 0f, bool mirror = false, MeshKit into = null)
+                => Fixtures.Draw(into ?? furn, n, m, new Vector3(x, y, z), new Vector3(sx, sy, sz), yaw, mirror);
+            Material Common(string sl)
+            {
+                switch (sl)
+                {
+                    case "ceramic": case "seat": case "panel": case "white": return Gloss(new Color(0.94f, 0.94f, 0.93f));
+                    case "chrome": case "metal": return Chrome; case "steel": return steel; case "glass": return HomeBuilder.FlatMetal(new Color(0.55f, 0.66f, 0.7f), 0.95f, 0.2f);
+                    case "screen": return HomeBuilder.FlatMetal(new Color(0.015f, 0.018f, 0.025f), 0.95f, 0f); case "plastic": case "hob": case "dark": return Gloss(new Color(0.06f, 0.06f, 0.07f));
+                    case "trim": return Flat(new Color(0.45f, 0.46f, 0.48f), 0.5f); case "glow": return CouncilEstate.M.glow; case "strip": return Flat(new Color(0.95f, 0.95f, 0.9f), 0.3f);
+                    case "frame": return Flat(new Color(0.78f, 0.8f, 0.82f), 0.6f); case "leg": case "wood": return Wood(new Color(0.4f, 0.28f, 0.18f));
+                    case "cap": return Gloss(Color.white); case "shade": return Fab(new Color(0.92f, 0.87f, 0.74f)); case "pot": return CotMats.terracotta; case "leaf": return CotMats.leaf;
+                    case "sheet": case "pillow": return Fab(new Color(0.95f, 0.95f, 0.92f));
+                    case "bag": return Gloss(new Color(0.04f, 0.04f, 0.05f)); case "card": return Flat(new Color(0.65f, 0.5f, 0.33f), 0.15f); case "paper": return Flat(new Color(0.9f, 0.88f, 0.82f), 0.2f);
+                    case "shoe": return Flat(new Color(0.92f, 0.92f, 0.92f), 0.3f); case "sole": return Flat(new Color(0.15f, 0.15f, 0.16f), 0.3f); case "plastic2": return Gloss(new Color(0.85f, 0.85f, 0.9f));
+                    default: return Flat(new Color(0.6f, 0.6f, 0.6f));
+                }
+            }
+            static readonly string[] GoodsKinds = { "goods_box", "goods_tin", "goods_bottle", "goods_jar", "goods_packet", "goods_jug" };
+            /// <summary>One item of stock, shaped like what it is (a box, a tin, a bottle, a jar, a packet, a jug), in its own colour.</summary>
+            void Goods(int fill, int seed, float x, float y, float z, float w, float h, float d)
+            {
+                int k = (seed * 7 + fill * 3) % GoodsKinds.Length; if (k < 0) k += GoodsKinds.Length;
+                var label = GoodsMat(seed + fill); var cap = (seed & 1) == 0 ? Gloss(Color.white) : GoodsMat(seed + 3);
+                System.Func<string, Material> m = sl => sl == "label" ? label : sl == "cap" ? cap : Common(sl);
+                switch (k)
+                {
+                    case 0: Fx("goods_box", m, x, y, z, w / 0.7f, h, Mathf.Min(d, w * 0.5f) / 0.26f); break;
+                    case 4: Fx("goods_packet", m, x, y, z, w / 0.8f, h * 0.9f, Mathf.Min(d, w * 0.45f) / 0.3f); break;
+                    case 5: Fx("goods_jug", m, x, y, z, w / 0.62f, h, Mathf.Min(d, w * 0.6f) / 0.36f); break;
+                    default:
+                        // round things: a little row of them across the space
+                        float r = Mathf.Min(w, d, h * 0.7f) * 0.5f; int n = Mathf.Max(1, Mathf.FloorToInt(w / (2 * r + 0.01f)));
+                        for (int i = 0; i < n; i++) Fx(GoodsKinds[k], m, x - w / 2 + r + i * (w - 2 * r) / Mathf.Max(1, n - 1) * (n > 1 ? 1 : 0), y, z, r * 2f, Mathf.Min(h, r * 4f), r * 2f);
+                        break;
+                }
+            }
             void B(Material m, float x, float y, float z, float wd, float h, float dp) { furn.BoxB(m, new Vector3(x, y, z), new Vector3(wd, h, dp)); }
             void Cy(Material m, float x, float y, float z, float rad, float h, int seg = 10) { furn.Cyl(m, new Vector3(x, y, z), rad, h, seg); }
             static readonly Color[] GoodsCols =
@@ -205,7 +245,8 @@ namespace ASBO.Slice
                     {
                         if (rng.NextDouble() > fullness) continue;
                         float bw = R(0.09f, 0.16f), bh = R(0.12f, Mathf.Min(0.36f, (h - 0.16f) / rows - 0.06f)), bx = -wd / 2 + 0.07f + (j + 0.5f) * (wd - 0.14f) / n;
-                        B(GoodsMat(rng.Next(97) + fill * 3 + i), bx, y + 0.025f, dp * 0.5f, bw, bh, Mathf.Min(0.3f, dp - 0.12f));
+                        if (Fixtures.Has("goods_box")) Goods(fill, rng.Next(97) + i, bx, y + 0.025f, dp * 0.5f, bw, bh, Mathf.Min(0.3f, dp - 0.12f));
+                        else B(GoodsMat(rng.Next(97) + fill * 3 + i), bx, y + 0.025f, dp * 0.5f, bw, bh, Mathf.Min(0.3f, dp - 0.12f));
                     }
                 }
             }
@@ -219,6 +260,7 @@ namespace ASBO.Slice
                 if (till)
                 {
                     float tx = Mathf.Clamp(len * 0.3f, -len / 2 + 0.4f, len / 2 - 0.4f);
+                    if (Fx("till", Common, tx, 1.05f, dp * 0.5f, 1, 1, 1, 180f)) return;
                     B(Flat(new Color(0.2f, 0.2f, 0.22f), 0.4f), tx, 1.05f, dp * 0.5f, 0.38f, 0.14f, 0.32f);
                     furn.Push(new Vector3(0, 0, 0), 0); B(Flat(new Color(0.1f, 0.1f, 0.12f), 0.6f), tx, 1.19f, dp * 0.5f + 0.06f, 0.26f, 0.2f, 0.03f); furn.Pop();
                     B(Flat(new Color(0.55f, 0.1f, 0.1f), 0.3f), tx + 0.3f, 1.05f, dp * 0.5f, 0.12f, 0.06f, 0.1f);
@@ -227,6 +269,12 @@ namespace ASBO.Slice
 
             void ChillerDraw(float wd, float dp, float h, int fill)
             {
+                if (Fx("chiller", Common, 0, 0, dp / 2, wd / 1.26f, h / 2.0f, dp / 0.86f))
+                {
+                    int nx = Mathf.Max(2, Mathf.RoundToInt((wd - 0.2f) / 0.1f));
+                    for (int i = 0; i < 4; i++) for (int j = 0; j < nx; j++) { float sh = (0.62f + i * 0.32f) * h / 2.0f; Goods(fill + i, i * 13 + j, -wd / 2 + 0.12f + j * (wd - 0.24f) / (nx - 1), sh + 0.02f, dp / 2 + 0.05f, 0.08f, 0.22f, 0.08f); }
+                    return;
+                }
                 B(Flat(new Color(0.9f, 0.9f, 0.92f), 0.5f), 0, 0, dp / 2, wd, h, dp);
                 B(Flat(new Color(0.7f, 0.82f, 0.9f), 0.9f), 0, 0.15f, dp - 0.02f, wd - 0.1f, h - 0.4f, 0.03f);
                 for (int i = 0; i < 4; i++) for (int j = 0; j < Mathf.RoundToInt(wd / 0.12f) - 1; j++) B(GoodsMat(i * 3 + j + fill), -wd / 2 + 0.12f + j * 0.12f, 0.25f + i * 0.4f, dp - 0.15f, 0.08f, 0.26f, 0.08f);
@@ -238,11 +286,25 @@ namespace ASBO.Slice
                 B(steel, -wd / 2 + 0.04f, 0, 0.3f, 0.03f, 1.5f, 0.03f); B(steel, wd / 2 - 0.04f, 0, 0.3f, 0.03f, 1.5f, 0.03f); B(steel, 0, 1.5f, 0.3f, wd, 0.025f, 0.025f);
                 B(steel, -wd / 2 + 0.04f, 0, 0.02f, 0.03f, 0.04f, 0.5f); B(steel, wd / 2 - 0.04f, 0, 0.02f, 0.03f, 0.04f, 0.5f);
                 int n = Mathf.RoundToInt(wd / 0.07f);
-                for (int i = 0; i < n; i++) B(Fab(Color.HSVToRGB((float)rng.NextDouble(), R(0.2f, 0.7f), R(0.3f, 0.9f))), -wd / 2 + 0.1f + i * (wd - 0.2f) / n, R(0.75f, 0.95f), 0.3f, 0.05f, R(0.5f, 0.7f), 0.4f);
+                for (int i = 0; i < n; i++)
+                {
+                    var c = Fab(Color.HSVToRGB((float)rng.NextDouble(), R(0.2f, 0.7f), R(0.3f, 0.9f))); float x = -wd / 2 + 0.1f + i * (wd - 0.2f) / n;
+                    if (!Fx("hanger_top", sl => sl == "label" ? c : Chrome, x, 1.36f, 0.3f, 1f, R(0.9f, 1.1f), 1f, 90f)) B(c, x, R(0.75f, 0.95f), 0.3f, 0.05f, R(0.5f, 0.7f), 0.4f);
+                }
             }
 
             void SofaDraw(float wd, Color c)
             {
+                if (Fixtures.Has("sofa_base"))
+                {
+                    var m0 = Fab(c); var cu = Fab(HomeBuilder.Shade(c, 1.08f));
+                    System.Func<string, Material> mm = sl => sl == "fabric" ? m0 : sl == "cushion" ? cu : sl == "leg" ? Wood(new Color(0.3f, 0.2f, 0.12f)) : Common(sl);
+                    float inner = Mathf.Max(0.5f, wd - 0.36f); int n2 = Mathf.Max(1, Mathf.RoundToInt(inner / 0.62f)); float cw2 = inner / n2;
+                    Fx("sofa_arm", mm, -wd / 2 + 0.09f, 0, 0.45f); Fx("sofa_arm", mm, wd / 2 - 0.09f, 0, 0.45f, 1, 1, 1, 0f, true);
+                    Fx("sofa_base", mm, 0, 0, 0.45f, inner); Fx("sofa_feet", mm, 0, 0, 0.45f, wd * 0.9f);
+                    for (int i = 0; i < n2; i++) { float x = -inner / 2 + cw2 * (i + 0.5f); Fx("sofa_seat", mm, x, 0, 0.45f, cw2); Fx("sofa_back", mm, x, 0, 0.45f, cw2); }
+                    return;
+                }
                 var m = Fab(c); B(m, 0, 0.1f, 0.45f, wd, 0.32f, 0.88f); B(m, 0, 0.42f, 0.1f, wd, 0.45f, 0.2f); B(m, -wd / 2 + 0.09f, 0.42f, 0.45f, 0.18f, 0.2f, 0.76f); B(m, wd / 2 - 0.09f, 0.42f, 0.45f, 0.18f, 0.2f, 0.76f);
                 int n = Mathf.Max(2, Mathf.RoundToInt((wd - 0.4f) / 0.6f)); float cw = (wd - 0.4f) / n;
                 for (int i = 0; i < n; i++) B(Fab(HomeBuilder.Shade(c, 1.08f)), -wd / 2 + 0.2f + cw * (i + 0.5f), 0.42f, 0.5f, cw - 0.02f, 0.1f, 0.62f);
@@ -254,8 +316,8 @@ namespace ASBO.Slice
                 B(Wood(c), 0, hh - 0.04f, 0, wd, 0.04f, dp);
                 foreach (float sx in new[] { -1f, 1f }) foreach (float sz in new[] { -1f, 1f }) B(Wood(c * 0.8f), sx * (wd / 2 - 0.05f), 0, sz * (dp / 2 - 0.05f), 0.05f, hh - 0.04f, 0.05f);
             }
-            void ChairDraw(Color c) { B(Wood(c), 0, 0.42f, 0, 0.42f, 0.04f, 0.42f); B(Wood(c), 0, 0.46f, -0.19f, 0.42f, 0.45f, 0.04f); foreach (float sx in new[] { -1f, 1f }) foreach (float sz in new[] { -1f, 1f }) B(Wood(c * 0.8f), sx * 0.18f, 0, sz * 0.18f, 0.04f, 0.42f, 0.04f); }
-            void StoolDraw(Color c) { Cy(Flat(c), 0, 0, 0, 0.17f, 0.04f); Cy(steel, 0, 0.04f, 0, 0.02f, 0.5f, 6); B(Flat(c), 0, 0.54f, 0, 0.36f, 0.06f, 0.36f); }
+            void ChairDraw(Color c) { if (Fx("chair", sl => sl == "cushion" ? Fab(HomeBuilder.Shade(c, 1.2f)) : sl == "wood" ? Wood(c) : Common(sl), 0, 0, 0)) return; B(Wood(c), 0, 0.42f, 0, 0.42f, 0.04f, 0.42f); B(Wood(c), 0, 0.46f, -0.19f, 0.42f, 0.45f, 0.04f); foreach (float sx in new[] { -1f, 1f }) foreach (float sz in new[] { -1f, 1f }) B(Wood(c * 0.8f), sx * 0.18f, 0, sz * 0.18f, 0.04f, 0.42f, 0.04f); }
+            void StoolDraw(Color c) { if (Fx("stool", sl => sl == "cushion" ? Flat(c, 0.5f) : Common(sl), 0, 0, 0)) return; Cy(Flat(c), 0, 0, 0, 0.17f, 0.04f); Cy(steel, 0, 0.04f, 0, 0.02f, 0.5f, 6); B(Flat(c), 0, 0.54f, 0, 0.36f, 0.06f, 0.36f); }
 
             void CrateDraw(int fill, float wd = 0.5f, float dp = 0.4f, float h = 0.3f)
             {
@@ -265,7 +327,11 @@ namespace ASBO.Slice
             void BoxStack(int n, int seed)
             {
                 var cb = Flat(new Color(0.65f, 0.5f, 0.33f), 0.15f);
-                for (int i = 0; i < n; i++) B(cb, R(-0.12f, 0.12f), i * 0.3f, 0.3f, R(0.45f, 0.55f), 0.3f, R(0.38f, 0.45f));
+                for (int i = 0; i < n; i++)
+                {
+                    if (i == n - 1 && Fx("cardbox", sl => cb, R(-0.08f, 0.08f), i * 0.3f, 0.3f, 1f, 0.9f, 1f, R(-15f, 15f))) continue;
+                    B(cb, R(-0.12f, 0.12f), i * 0.3f, 0.3f, R(0.45f, 0.55f), 0.3f, R(0.38f, 0.45f));
+                }
             }
             void BinDraw() { Cy(Flat(new Color(0.2f, 0.28f, 0.2f)), 0, 0, 0.25f, 0.2f, 0.7f, 10); }
 
@@ -344,12 +410,18 @@ namespace ASBO.Slice
                         Counter(r, inn.xMin + 0.4f, inn.width - 0.8f, body, kind, false);
                         Put(r, 'F', 0.45f, 0.45f, 0.95f, () => StoolDraw(body), inn.xMax - 0.7f, false);
                         Put(r, 'F', 0.45f, 0.45f, 0.95f, () => StoolDraw(body), inn.xMax - 1.4f, false);
-                        Put(r, 'R', 1.2f, 0.5f, 0.9f, () => { B(Wood(body), 0, 0, 0.25f, 1.2f, 0.85f, 0.5f); }, -1f, false, new Spot { kind = "rummage", label = "Look in the cupboard", tag = "cupboard" });
+                        Put(r, 'R', 1.2f, 0.5f, 0.9f, () => { B(Wood(body), 0, 0, 0.25f, 1.2f, 0.85f, 0.5f); if (kind == "food") Fx("hot_cabinet", sl => sl == "glass" ? CotMats.glassClear : sl == "food" ? Flat(new Color(0.75f, 0.5f, 0.22f), 0.4f) : Common(sl), 0, 0.85f, 0.25f, 1.3f, 1f, 0.9f); }, -1f, false, new Spot { kind = "rummage", label = "Look in the cupboard", tag = "cupboard" });
+                        if (kind == "food")
+                        {
+                            Put(r, 'R', 0.85f, 0.75f, 1.9f, () => Fx("fryer", sl => sl == "oil" ? Flat(new Color(0.75f, 0.55f, 0.12f), 0.9f) : Common(sl), 0, 0, 0.36f), -1f, false, new Spot { kind = "rummage", label = "Check behind the fryer", tag = "cupboard", hidden = true });
+                            Put(r, 'L', 0.62f, 0.62f, 1.9f, () => Fx("drinks_fridge", sl => sl == "glass" ? CotMats.glassClear : sl == "body" ? Flat(body, 0.5f) : sl == "can" ? GoodsMat(rng.Next(10)) : Common(sl), 0, 0, 0.31f), -1f, false, new Spot { kind = "fridge", label = "Open the drinks fridge", tag = "fridge" });
+                            for (int t = 0; t < 2; t++) PutAt(r, R(inn.xMin + 1.0f, inn.xMax - 1.0f), R(1.0f, 2.4f), 0.75f, 0.75f, 0.76f, () => { Fx("cafe_table", sl => sl == "top" ? Flat(new Color(0.88f, 0.88f, 0.86f), 0.6f) : Common(sl), 0, 0, 0); furn.Push(new Vector3(0, 0, -0.55f), 0f); ChairDraw(body); furn.Pop(); furn.Push(new Vector3(0, 0, 0.55f), 180f); ChairDraw(body); furn.Pop(); }, 'F', false, new Spot { kind = "sit", label = "Sit down", tag = "chair", seat = 0.46f });
+                        }
                         if (kind == "bakery") for (int i = 0; i < 2; i++) Put(r, 'L', 1.2f, 0.5f, 1.6f, () => ShelfUnit(1.2f, 0.5f, 1.6f, 30 + i, false, 0.5f), -1f, false, new Spot { kind = "rummage", label = "Go through the display", tag = "stock" });
                         break;
                     case "bookie":
                         Counter(r, ct, cl, body, "bookie", true);
-                        for (int i = 0; i < 3; i++) Put(r, 'R', 1.2f, 0.12f, 2.2f, () => { B(black, 0, 1.3f, 0.06f, 1.2f, 0.75f, 0.1f); B(Flat(new Color(0.1f, 0.35f, 0.15f), 0.4f), 0, 1.35f, 0.115f, 1.1f, 0.65f, 0.01f); }, -1f, false);
+                        for (int i = 0; i < 3; i++) Put(r, 'R', 1.2f, 0.12f, 2.2f, () => { if (!Fx("tv_flat", sl => sl == "screen" ? Flat(new Color(0.1f, 0.35f, 0.15f), 0.4f) : Common(sl), 0, 1.15f, 0.06f, 1.05f, 1.05f, 1f)) { B(black, 0, 1.3f, 0.06f, 1.2f, 0.75f, 0.1f); B(Flat(new Color(0.1f, 0.35f, 0.15f), 0.4f), 0, 1.35f, 0.115f, 1.1f, 0.65f, 0.01f); } }, -1f, false);
                         for (int i = 0; i < 3; i++) Put(r, 'L', 0.65f, 0.5f, 1.5f, () => { B(black, 0, 0, 0.25f, 0.6f, 1.45f, 0.5f); B(Flat(new Color(0.2f, 0.5f, 0.9f), 0.2f), 0, 0.95f, 0.5f, 0.5f, 0.4f, 0.01f); }, -1f, false, new Spot { kind = "rummage", label = "Shake the machine", tag = "stock" });
                         PutAt(r, (inn.xMin + inn.xMax) * 0.5f, 2.4f, 1.6f, 0.4f, 1.1f, () => { B(Wood(new Color(0.3f, 0.3f, 0.3f)), 0, 0, 0, 1.5f, 1.05f, 0.35f); B(Flat(Color.white), 0, 1.05f, 0, 1.5f, 0.03f, 0.4f); });
                         break;
@@ -402,7 +474,7 @@ namespace ASBO.Slice
                     new Spot { kind = "rummage", label = "Jemmy the till", tag = "till", along = Mathf.Clamp(len * 0.3f, -len / 2 + 0.4f, len / 2 - 0.4f) },
                     new Spot { kind = "rummage", label = "Reach under the counter", tag = "counter", hidden = true, along = -len * 0.25f });
                 // the wall display behind the counter (nobody can get at it)
-                if (t != null) { var inn = Inner(r); float xa = xFrom, xb = xFrom + len; furnWall(r, xa, xb, inn.yMax, k); }
+                if (t != null) { var inn = Inner(r); float xa = xFrom, xb = xFrom + len; if (k == "food" && Fixtures.Has("menu_board")) { for (float mx = xa + 0.9f; mx < xb - 0.7f; mx += 1.75f) Fixtures.Draw(furn, "menu_board", sl => sl == "glow" ? CouncilEstate.M.glow : sl == "menu" ? Flat(body * 0.4f, 0.4f) : Common(sl), P(mx, Yf[0] + 1.6f, inn.yMax - 0.04f), Vector3.one, 180f); } else furnWall(r, xa, xb, inn.yMax, k); }
             }
             void furnWall(Room r, float xa, float xb, float dBack, string k)
             {
@@ -412,6 +484,7 @@ namespace ASBO.Slice
             }
             void WasherDraw(bool open)
             {
+                if (Fx("washer", Common, 0, 0, 0.33f)) return;
                 B(whiteM, 0, 0, 0.33f, 0.62f, 0.88f, 0.64f); Cy(Flat(new Color(0.12f, 0.14f, 0.18f), 0.9f), 0, 0.3f, 0.65f, 0.22f, 0.02f, 14);
                 B(black, 0.18f, 0.74f, 0.65f, 0.15f, 0.08f, 0.02f);
             }
@@ -478,8 +551,8 @@ namespace ASBO.Slice
                 float y = Yf[0]; var tile = Flat(new Color(0.9f, 0.9f, 0.88f), 0.5f);
                 Quad(shell, HomeBuilder.Surf("tiles_chevron", 0.8f, Color.white, 0.4f), r.lx0, r.lx1, r.d0, r.d1, y + 0.002f, Vector3.up); Quad(shell, ceil, r.lx0, r.lx1, r.d0, r.d1, Cf[0], Vector3.down);
                 // toilet against the north wall, basin on the west wall
-                Put(r, 'F', 0.4f, 0.7f, 0.8f, () => { B(whiteM, 0, 0, 0.33f, 0.38f, 0.4f, 0.55f); B(whiteM, 0, 0.4f, 0.1f, 0.4f, 0.45f, 0.18f); }, -1f, true, new Spot { kind = "flush", label = "Flush", tag = "flush" }, new Spot { kind = "rummage", label = "Lift the cistern lid", tag = "cistern", hidden = true });
-                Put(r, 'L', 0.45f, 0.4f, 0.9f, () => { B(whiteM, 0, 0.78f, 0.18f, 0.42f, 0.1f, 0.34f); B(whiteM, 0, 0, 0.1f, 0.12f, 0.78f, 0.12f); }, -1f, false, new Spot { kind = "tap", label = "Wash your hands", tag = "basin" });
+                Put(r, 'F', 0.4f, 0.7f, 0.8f, () => { if (!Fx("toilet", Common, 0, 0, 0.33f)) { B(whiteM, 0, 0, 0.33f, 0.38f, 0.4f, 0.55f); B(whiteM, 0, 0.4f, 0.1f, 0.4f, 0.45f, 0.18f); } }, -1f, true, new Spot { kind = "flush", label = "Flush", tag = "flush" }, new Spot { kind = "rummage", label = "Lift the cistern lid", tag = "cistern", hidden = true });
+                Put(r, 'L', 0.45f, 0.4f, 0.9f, () => { if (!Fx("basin", Common, 0, 0, 0.22f)) { B(whiteM, 0, 0.78f, 0.18f, 0.42f, 0.1f, 0.34f); B(whiteM, 0, 0, 0.1f, 0.12f, 0.78f, 0.12f); } }, -1f, false, new Spot { kind = "tap", label = "Wash your hands", tag = "basin" });
                 // the walls of the cubicle are tiled to head height on the inside
             }
             void Landing(Room r, bool vacant)
@@ -498,7 +571,7 @@ namespace ASBO.Slice
                 var sofaC = h.sofa;
                 bool tv = true;
                 Put(r, 'B', Mathf.Min(2.2f, inn.width - 0.9f), 0.9f, 0.9f, () => SofaDraw(Mathf.Min(2.2f, inn.width - 0.9f), sofaC), -1f, true, new Spot { kind = "rummage", label = "Check down the sofa", tag = "sofa" }, new Spot { kind = "sit", label = "Sit down", tag = "sofa", seat = 0.46f });
-                if (tv) Put(r, 'F', 1.3f, 0.45f, 1.1f, () => { B(Wood(new Color(0.3f, 0.25f, 0.2f)), 0, 0, 0.22f, 1.3f, 0.5f, 0.45f); B(black, 0, 0.5f, 0.22f, 0.95f, 0.55f, 0.06f); }, -1f, true, new Spot { kind = "tv", label = "Turn the telly on", tag = "tv" });
+                if (tv) Put(r, 'F', 1.3f, 0.45f, 1.1f, () => { B(Wood(new Color(0.3f, 0.25f, 0.2f)), 0, 0, 0.22f, 1.3f, 0.5f, 0.45f); if (!Fx("tv_flat", Common, 0, 0.5f, 0.22f, 0.9f, 0.9f, 1f)) B(black, 0, 0.5f, 0.22f, 0.95f, 0.55f, 0.06f); }, -1f, true, new Spot { kind = "tv", label = "Turn the telly on", tag = "tv" });
                 Put(r, 'L', 1.1f, 0.45f, 0.8f, () => { B(Wood(new Color(0.4f, 0.3f, 0.22f)), 0, 0, 0.22f, 1.1f, 0.8f, 0.45f); }, -1f, false, new Spot { kind = "rummage", label = "Open the sideboard", tag = "sideboard" });
                 if (inn.width > 3.2f) Put(r, 'R', 0.9f, 0.3f, 1.8f, () => { ShelfUnit(0.9f, 0.3f, 1.8f, rng.Next(30), false, 0.4f); }, -1f, false, new Spot { kind = "rummage", label = "Go through the shelf", tag = "shelf" });
                 PutAt(r, inn.center.x, inn.center.y, 1.0f, 0.5f, 0.4f, () => TableDraw(1.0f, 0.5f, 0.4f, new Color(0.4f, 0.3f, 0.2f)));
@@ -520,6 +593,14 @@ namespace ASBO.Slice
                 float len = 2.0f, wd = 1.45f; bool alongWall = wall == 'L' || wall == 'R';
                 Put(r, wall, wd, len, 0.6f, () =>
                 {
+                    if (Fixtures.Has("bed_base"))
+                    {
+                        var fr = Wood(new Color(0.45f, 0.33f, 0.22f)); var duv = Fab(c); var wh = Fab(new Color(0.95f, 0.95f, 0.92f));
+                        System.Func<string, Material> mm = sl => sl == "frame" ? fr : sl == "duvet" ? duv : sl == "sheet" || sl == "pillow" ? wh : Common(sl);
+                        Fx("bed_base", mm, 0, 0, len / 2, wd); Fx("bed_mattress", mm, 0, 0, len / 2, wd); Fx("bed_duvet", mm, 0, 0, len / 2, wd);
+                        Fx("pillow", mm, -wd / 4, 0.5f, 0.3f, (wd / 2 - 0.08f) / 0.62f); Fx("pillow", mm, wd / 4, 0.5f, 0.3f, (wd / 2 - 0.08f) / 0.62f);
+                        return;
+                    }
                     B(Wood(new Color(0.45f, 0.33f, 0.22f)), 0, 0, len / 2, wd, 0.3f, len); B(Fab(new Color(0.88f, 0.88f, 0.9f)), 0, 0.3f, len / 2, wd - 0.06f, 0.18f, len - 0.06f);
                     B(Fab(c), 0, 0.46f, len / 2 + 0.2f, wd - 0.04f, 0.1f, len - 0.5f); B(Wood(new Color(0.4f, 0.3f, 0.2f)), 0, 0, 0.03f, wd, 0.9f, 0.05f);
                     B(Fab(Color.white), -0.32f, 0.48f, 0.3f, 0.5f, 0.12f, 0.32f); B(Fab(Color.white), 0.32f, 0.48f, 0.3f, 0.5f, 0.12f, 0.32f);
@@ -529,7 +610,7 @@ namespace ASBO.Slice
             {
                 if (vacant) return;
                 var inn = Inner(r); KitchenRun(r, inn.width >= inn.height ? 'L' : 'B');
-                Put(r, 'R', 0.7f, 0.65f, 1.85f, () => { B(whiteM, 0, 0, 0.32f, 0.65f, 1.85f, 0.64f); B(Flat(new Color(0.7f, 0.7f, 0.72f), 0.8f), 0.28f, 0.7f, 0.65f, 0.03f, 0.5f, 0.02f); }, -1f, false, new Spot { kind = "fridge", label = "Open the fridge", tag = "fridge" });
+                Put(r, 'R', 0.7f, 0.65f, 1.85f, () => { if (!Fx("fridge", Common, 0, 0, 0.32f, 1.05f, 1.85f / 1.75f, 1f)) { B(whiteM, 0, 0, 0.32f, 0.65f, 1.85f, 0.64f); } }, -1f, false, new Spot { kind = "fridge", label = "Open the fridge", tag = "fridge" });
                 if (inn.width > 2.9f && inn.height > 2.4f) PutAt(r, inn.center.x, inn.center.y, 0.8f, 0.8f, 0.75f, () => { TableDraw(0.8f, 0.8f, 0.75f, new Color(0.7f, 0.65f, 0.55f)); }, 'F', false, new Spot { kind = "rummage", label = "Look on the table", tag = "table" });
                 Mess(r);
             }
@@ -547,9 +628,9 @@ namespace ASBO.Slice
             void Bath(Room r, bool vacant)
             {
                 if (vacant) return;
-                Put(r, 'B', 1.7f, 0.72f, 0.55f, () => { B(whiteM, 0, 0, 0.36f, 1.7f, 0.55f, 0.72f); B(Flat(new Color(0.7f, 0.85f, 0.95f), 0.9f), 0, 0.5f, 0.36f, 1.55f, 0.02f, 0.58f); B(steel, -0.78f, 0.55f, 0.1f, 0.05f, 0.1f, 0.05f); }, -1f, true, new Spot { kind = "tap", label = "Run a bath", tag = "bath" });
-                Put(r, 'F', 0.4f, 0.7f, 0.8f, () => { B(whiteM, 0, 0, 0.33f, 0.38f, 0.4f, 0.55f); B(whiteM, 0, 0.4f, 0.1f, 0.4f, 0.45f, 0.18f); }, -1f, true, new Spot { kind = "flush", label = "Flush", tag = "flush" }, new Spot { kind = "rummage", label = "Lift the cistern lid", tag = "cistern", hidden = true });
-                Put(r, 'L', 0.5f, 0.4f, 0.9f, () => { B(whiteM, 0, 0.78f, 0.2f, 0.45f, 0.1f, 0.36f); B(whiteM, 0, 0, 0.1f, 0.12f, 0.78f, 0.12f); B(Flat(new Color(0.8f, 0.85f, 0.9f), 0.9f), 0, 1.2f, 0.02f, 0.4f, 0.55f, 0.02f); }, -1f, false, new Spot { kind = "tap", label = "Wash your hands", tag = "basin" }, new Spot { kind = "rummage", label = "Open the bathroom cabinet", tag = "bathcab", hidden = true });
+                Put(r, 'B', 1.7f, 0.72f, 0.55f, () => { if (!Fx("bath", Common, 0, 0, 0.36f, 1, 1, 1, -90f)) { B(whiteM, 0, 0, 0.36f, 1.7f, 0.55f, 0.72f); B(Flat(new Color(0.7f, 0.85f, 0.95f), 0.9f), 0, 0.5f, 0.36f, 1.55f, 0.02f, 0.58f); } }, -1f, true, new Spot { kind = "tap", label = "Run a bath", tag = "bath" });
+                Put(r, 'F', 0.4f, 0.7f, 0.8f, () => { if (!Fx("toilet", Common, 0, 0, 0.33f)) { B(whiteM, 0, 0, 0.33f, 0.38f, 0.4f, 0.55f); B(whiteM, 0, 0.4f, 0.1f, 0.4f, 0.45f, 0.18f); } }, -1f, true, new Spot { kind = "flush", label = "Flush", tag = "flush" }, new Spot { kind = "rummage", label = "Lift the cistern lid", tag = "cistern", hidden = true });
+                Put(r, 'L', 0.5f, 0.4f, 0.9f, () => { if (!Fx("basin", Common, 0, 0, 0.22f)) { B(whiteM, 0, 0.78f, 0.2f, 0.45f, 0.1f, 0.36f); B(whiteM, 0, 0, 0.1f, 0.12f, 0.78f, 0.12f); } B(Flat(new Color(0.8f, 0.85f, 0.9f), 0.9f), 0, 1.2f, 0.02f, 0.4f, 0.55f, 0.02f); }, -1f, false, new Spot { kind = "tap", label = "Wash your hands", tag = "basin" }, new Spot { kind = "rummage", label = "Open the bathroom cabinet", tag = "bathcab", hidden = true });
                 Put(r, 'R', 0.4f, 0.35f, 0.5f, () => { B(Wood(new Color(0.55f, 0.4f, 0.3f)), 0, 0, 0.17f, 0.4f, 0.45f, 0.35f); }, -1f, false, new Spot { kind = "rummage", label = "Look in the basket", tag = "basket" });
             }
 
@@ -562,6 +643,13 @@ namespace ASBO.Slice
                     float x = R(inn.xMin + 0.3f, inn.xMax - 0.3f), d = R(inn.yMin + 0.3f, inn.yMax - 0.3f), y = Yf[r.lv] + 0.004f;
                     var fp = new Rect(x - 0.15f, d - 0.15f, 0.3f, 0.3f); if (!Free(r, fp)) continue;
                     int k = rng.Next(4);
+                    if (Fixtures.Has("binbag"))
+                    {
+                        string[] junk = { "magazines", "trainers", "cardbox", "binbag", "laundry_basket" }; string jn = junk[rng.Next(junk.Length)];
+                        float sc = jn == "cardbox" ? R(0.6f, 1f) : 1f;
+                        Fixtures.Draw(deco, jn, Common, P(x, y, d), Vector3.one * sc, R(0f, 360f));
+                        continue;
+                    }
                     var m = k == 0 ? Fab(Color.HSVToRGB((float)rng.NextDouble(), 0.4f, 0.7f)) : k == 1 ? Flat(new Color(0.9f, 0.88f, 0.8f)) : k == 2 ? Flat(new Color(0.15f, 0.4f, 0.2f), 0.8f) : GoodsMat(rng.Next(9));
                     Bx(deco, m, x - 0.12f, x + 0.12f + R(0f, 0.1f), y, y + (k == 0 ? 0.08f : 0.05f), d - 0.1f, d + 0.1f + R(0f, 0.1f));
                 }

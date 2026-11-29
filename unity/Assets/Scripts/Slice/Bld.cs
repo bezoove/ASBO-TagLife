@@ -160,13 +160,40 @@ namespace ASBO.Slice
         public static Rect SignCell(int i) { int c = i % 2, r = i / 2; float y0 = r * 170f, y1 = y0 + 170f; return new Rect(c * 0.5f + 0.001f, 1f - y1 / 2048f, 0.498f, 170f / 2048f); }
 
         // ------------------------------------------------------------------ furniture
+        // ---- the modelled pieces (Fixtures) for public buildings: slot materials
+        static Material FxGloss(Color c) => HomeBuilder.FlatMetal(c, 0.85f, 0f);
+        static Material FxSlot(string sl)
+        {
+            switch (sl)
+            {
+                case "chrome": case "metal": return HomeBuilder.FlatMetal(new Color(0.78f, 0.8f, 0.83f), 0.92f, 1f);
+                case "steel": return TownMats.steel; case "screen": return HomeBuilder.FlatMetal(new Color(0.015f, 0.018f, 0.025f), 0.95f, 0f);
+                case "glass": return TownMats.glassDark; case "plastic": case "dark": case "hob": return FxGloss(new Color(0.06f, 0.06f, 0.07f));
+                case "white": case "ceramic": case "seat": case "panel": return FxGloss(new Color(0.94f, 0.94f, 0.93f)); case "trim": return HomeBuilder.Flat(new Color(0.45f, 0.46f, 0.48f), 0.5f);
+                case "sheet": case "pillow": return HomeBuilder.Surf("fabric_wool", 0.6f, new Color(0.95f, 0.95f, 0.93f), 0.1f);
+                case "blanket": return TownMats.bed != null ? TownMats.bed : HomeBuilder.Surf("fabric_wool", 0.6f, new Color(0.45f, 0.58f, 0.8f), 0.1f);
+                case "helmet": return FxGloss(new Color(0.95f, 0.85f, 0.12f)); case "tunic": return HomeBuilder.Surf("fabric_wool", 0.5f, new Color(0.14f, 0.14f, 0.12f), 0.1f);
+                case "hivis": return TownMats.hiVis != null ? TownMats.hiVis : FxGloss(new Color(0.85f, 0.95f, 0.3f)); case "boot": return FxGloss(new Color(0.03f, 0.03f, 0.03f));
+                case "body": return TownMats.redPaint != null ? TownMats.redPaint : FxGloss(new Color(0.7f, 0.1f, 0.1f));
+                case "goods": return HomeBuilder.Flat(Color.HSVToRGB(Random.value, 0.7f, 0.9f), 0.5f);
+                case "pot": return CotMats.terracotta; case "leaf": return CotMats.leaf; case "wood": case "leg": case "frame": return HomeBuilder.Surf("coated_pine", 0.9f, new Color(0.6f, 0.42f, 0.26f), 0.3f);
+                case "shade": return HomeBuilder.Surf("fabric_wool", 0.6f, new Color(0.92f, 0.87f, 0.74f), 0.1f);
+                default: return TownMats.panel;
+            }
+        }
+        public bool Fx(string name, Vector3 p, float yaw, System.Func<string, Material> m = null, Vector3? scale = null)
+        {
+            furnK.Push(p, yaw); bool ok = Fixtures.Draw(furnK, name, m ?? FxSlot, Vector3.zero, scale ?? Vector3.one, 0f); furnK.Pop(); return ok;
+        }
+
         public void Desk(Vector3 p, float yaw, bool pc = true)
         {
             furnK.Push(p, yaw);
             furnK.Box(E.fence, new Vector3(-0.7f, 0.72f, -0.35f), new Vector3(0.7f, 0.76f, 0.35f));
             foreach (float x in new[] { -0.65f, 0.65f }) furnK.Box(TownMats.steel, new Vector3(x - 0.03f, 0f, -0.32f), new Vector3(x + 0.03f, 0.72f, 0.32f));
             furnK.Box(TownMats.panel, new Vector3(0.2f, 0.1f, -0.3f), new Vector3(0.6f, 0.7f, 0.3f)); // drawers
-            if (pc)
+            if (pc && Fixtures.Draw(furnK, "monitor", FxSlot, new Vector3(0f, 0.76f, 0.08f), Vector3.one, 180f)) { }
+            else if (pc)
             {
                 furnK.Box(E.black, new Vector3(-0.25f, 0.8f, 0.15f), new Vector3(0.25f, 1.12f, 0.18f)); furnK.Box(E.black, new Vector3(-0.04f, 0.76f, 0.17f), new Vector3(0.04f, 0.8f, 0.22f));
                 furnK.Box(TownMats.glassDark, new Vector3(-0.23f, 0.82f, 0.145f), new Vector3(0.23f, 1.1f, 0.15f));
@@ -179,6 +206,7 @@ namespace ASBO.Slice
         public void Chair(Vector3 p, float yaw, Material seat = null)
         {
             seat ??= TownMats.nhsBlue != null ? TownMats.nhsBlue : E.black;
+            var sm = seat; if (Fx("chair", p, yaw, sl => sl == "cushion" ? sm : sl == "wood" ? TownMats.steel : FxSlot(sl))) return;
             furnK.Push(p, yaw);
             furnK.Box(seat, new Vector3(-0.22f, 0.42f, -0.22f), new Vector3(0.22f, 0.47f, 0.22f));
             furnK.Box(seat, new Vector3(-0.22f, 0.47f, -0.26f), new Vector3(0.22f, 0.9f, -0.22f));
@@ -221,6 +249,11 @@ namespace ASBO.Slice
         public void Lockers(Vector3 a, float yaw, int n, Material m = null)
         {
             m ??= TownMats.steel;
+            if (Fixtures.Has("locker"))
+            {
+                var mm = m; for (int i = 0; i < n; i++) Fx("locker", a + Quaternion.Euler(0, yaw, 0) * new Vector3(i * 0.42f + 0.2f, 0f, 0.225f), yaw + 180f, sl => sl == "steel" ? mm : FxSlot(sl));
+                return;
+            }
             furnK.Push(a, yaw);
             for (int i = 0; i < n; i++)
             {
@@ -234,12 +267,15 @@ namespace ASBO.Slice
         /// <summary>A hospital bed with a cellular blanket, a pillow, a drip stand and (if curtains) a curtained bay round it.</summary>
         public void Bed(Vector3 p, float yaw, bool curtains)
         {
+            bool modelled = Fixtures.Has("hospital_bed");
+            if (modelled) Fx("hospital_bed", p, yaw + 180f);
             furnK.Push(p, yaw);
+            if (!modelled) {
             furnK.Box(TownMats.steel, new Vector3(-0.45f, 0.3f, -1f), new Vector3(0.45f, 0.4f, 1f));
             furnK.Box(TownMats.bed != null ? TownMats.bed : E.white, new Vector3(-0.44f, 0.4f, -0.98f), new Vector3(0.44f, 0.58f, 0.98f));
             furnK.Box(E.white, new Vector3(-0.3f, 0.58f, 0.6f), new Vector3(0.3f, 0.7f, 0.92f));
             furnK.Box(TownMats.steel, new Vector3(-0.45f, 0.3f, 0.98f), new Vector3(0.45f, 0.95f, 1.02f));
-            foreach (float x in new[] { -0.4f, 0.4f }) foreach (float z in new[] { -0.9f, 0.9f }) furnK.Box(E.black, new Vector3(x - 0.03f, 0f, z - 0.03f), new Vector3(x + 0.03f, 0.3f, z + 0.03f));
+            foreach (float x in new[] { -0.4f, 0.4f }) foreach (float z in new[] { -0.9f, 0.9f }) furnK.Box(E.black, new Vector3(x - 0.03f, 0f, z - 0.03f), new Vector3(x + 0.03f, 0.3f, z + 0.03f)); }
             furnK.Box(TownMats.steel, new Vector3(0.65f, 0f, 0.7f), new Vector3(0.68f, 1.9f, 0.73f)); furnK.Box(TownMats.glass, new Vector3(0.6f, 1.6f, 0.68f), new Vector3(0.72f, 1.8f, 0.75f));
             if (curtains)
             {
@@ -282,6 +318,15 @@ namespace ASBO.Slice
         public void Sofa(Vector3 p, float yaw, Material m = null)
         {
             m ??= TownMats.redPaint != null ? TownMats.redPaint : E.black;
+            if (Fixtures.Has("sofa_base"))
+            {
+                var fab = m; System.Func<string, Material> mm = sl => sl == "fabric" || sl == "cushion" ? fab : FxSlot(sl);
+                furnK.Push(p, yaw + 180f);
+                Fixtures.Draw(furnK, "sofa_arm", mm, new Vector3(-0.91f, 0, 0), Vector3.one, 0f); Fixtures.Draw(furnK, "sofa_arm", mm, new Vector3(0.91f, 0, 0), Vector3.one, 0f, true);
+                Fixtures.Draw(furnK, "sofa_base", mm, Vector3.zero, new Vector3(1.64f, 1, 1), 0f); Fixtures.Draw(furnK, "sofa_feet", mm, Vector3.zero, new Vector3(1.8f, 1, 1), 0f);
+                for (int i = 0; i < 3; i++) { var at = new Vector3(-0.82f + 0.547f * (i + 0.5f), 0, 0); Fixtures.Draw(furnK, "sofa_seat", mm, at, new Vector3(0.547f, 1, 1), 0f); Fixtures.Draw(furnK, "sofa_back", mm, at, new Vector3(0.547f, 1, 1), 0f); }
+                furnK.Pop(); solid.Add((p - new Vector3(1f, 0f, 1f), p + new Vector3(1f, 0.5f, 1f))); return;
+            }
             furnK.Push(p, yaw);
             furnK.Box(m, new Vector3(-1f, 0f, -0.45f), new Vector3(1f, 0.45f, 0.45f)); furnK.Box(m, new Vector3(-1f, 0.45f, 0.25f), new Vector3(1f, 0.9f, 0.45f));
             foreach (float x in new[] { -1f, 0.8f }) furnK.Box(m, new Vector3(x, 0.45f, -0.45f), new Vector3(x + 0.2f, 0.65f, 0.45f));
@@ -290,12 +335,14 @@ namespace ASBO.Slice
         }
         public void Telly(Vector3 p, Vector3 facing)
         {
+            if (Fx("tv_flat", p + Vector3.down * 0.15f, Quaternion.LookRotation(facing.normalized).eulerAngles.y)) return;
             Vector3 s = Vector3.Cross(Vector3.up, facing.normalized) * 0.55f;
             furnK.Box(E.black, Vector3.Min(p - s, p + s - facing.normalized * 0.06f), Vector3.Max(p - s, p + s - facing.normalized * 0.06f) + Vector3.up * 0.62f);
             furnK.Box(TownMats.glassDark, Vector3.Min(p - s * 0.95f + facing.normalized * 0.005f, p + s * 0.95f) + Vector3.up * 0.03f, Vector3.Max(p - s * 0.95f + facing.normalized * 0.005f, p + s * 0.95f) + Vector3.up * 0.59f);
         }
         public void Vending(Vector3 p, float yaw)
         {
+            if (Fx("vending", p, yaw + 180f)) { solid.Add((p - new Vector3(0.5f, 0f, 0.5f), p + new Vector3(0.5f, 1.85f, 0.5f))); return; }
             furnK.Push(p, yaw);
             furnK.Box(TownMats.redPaint != null ? TownMats.redPaint : E.black, new Vector3(-0.45f, 0f, -0.4f), new Vector3(0.45f, 1.85f, 0.4f));
             furnK.Box(TownMats.glassDark, new Vector3(-0.38f, 0.6f, -0.405f), new Vector3(0.18f, 1.75f, -0.4f));
@@ -311,6 +358,7 @@ namespace ASBO.Slice
         }
         public void Plant(Vector3 p)
         {
+            if (Fx("plant", p, 0f, null, new Vector3(1.6f, 1.8f, 1.6f))) return;
             furnK.Cyl(TownMats.panelDark, p, 0.25f, 0.45f, 10, true);
             furnK.Sphere(TownMats.hedge != null ? TownMats.hedge : E.railGreen, p + Vector3.up * 0.9f, new Vector3(0.4f, 0.55f, 0.4f), 8, 5);
         }

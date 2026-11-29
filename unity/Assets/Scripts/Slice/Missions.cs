@@ -27,9 +27,11 @@ namespace ASBO.Slice
         Job offer, job; float offerUntil, nextText, beamT; int done; GameObject beam; Material beamMat; GUIStyle st, small, btn;
         static readonly string[] Texters = { "Unknown", "Dazza", "Shell", "Big Mick", "Unknown number", "Nathan (don't answer)" };
 
+        /// <summary>Switched off for now (not wanted yet): no texts, no offers, nothing on screen.</summary>
+        public const bool Enabled = false;
         public static void Ensure(Transform parent)
         {
-            if (I != null) return;
+            if (!Enabled || I != null) return;
             var g = new GameObject("Missions"); g.transform.SetParent(parent, false); I = g.AddComponent<Missions>();
             I.done = PlayerPrefs.GetInt("asbo.jobs", 0); I.nextText = Time.time + 90f;
         }

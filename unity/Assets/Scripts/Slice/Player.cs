@@ -303,9 +303,7 @@ namespace ASBO.Slice
             {
                 // crouched: head up and looking where you're heading (not down at the floor)
                 bool sneaking = crouched && vel.sqrMagnitude > 0.25f;
-                // one sneak, still or moving: on the move the clip stands taller, so the hips drop and the body leans into it; still it's
-                // already low, so it just tips forward a little (not back on its heels)
-                fg.lookW = crouched ? 0.9f : 0f; fg.lowerBy = sneaking ? 0.22f : 0f; fg.leanFwd = sneaking ? 16f : crouched ? 7f : 0f;
+                fg.lookW = crouched ? 0.9f : 0f; fg.lowerBy = crouched && !sneaking ? 0.12f : 0f; fg.leanFwd = crouched && !sneaking ? 12f : 0f; // moving, the sneak carries its own hunch; still, sink into it a bit more
                 Vector3 lf = vel.sqrMagnitude > 0.25f ? vel.normalized : transform.forward;
                 fg.lookAt = transform.position + lf * 4f + Vector3.up * 0.95f;
             }

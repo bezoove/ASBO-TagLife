@@ -230,7 +230,7 @@ namespace ASBO.Slice
                 Debug.Log($"[ASBO] crouchshots: standing at {pc.transform.position}, grounded {pc.GetComponent<CharacterController>().isGrounded}");
                 void Shot(Vector3 off, string n) { Vector3 p = pc.transform.position, f = pc.transform.forward, r = pc.transform.right; Vector3 c = p + f * off.z + r * off.x + Vector3.up * off.y; Vector3 l = p + Vector3.up * 0.75f; DebugCmd.ShotAt(c.x, c.y, c.z, l.x, l.y, l.z, n); }
                 Shot(new Vector3(2.6f, 1.1f, 0.3f), "cr_stand_side"); yield return new WaitForSeconds(0.3f);
-                PlayerCtl.crouchTap = true; yield return new WaitForSeconds(1.2f);
+                PlayerCtl.crouchTap = true; yield return new WaitForSeconds(3.5f); // well after getting down
                 Shot(new Vector3(2.6f, 1.0f, 0.3f), "cr_side"); yield return new WaitForSeconds(0.3f);
                 Shot(new Vector3(0.3f, 1.0f, 2.6f), "cr_front"); yield return new WaitForSeconds(0.3f);
                 Shot(new Vector3(-0.5f, 1.3f, -2.6f), "cr_back"); yield return new WaitForSeconds(0.3f);

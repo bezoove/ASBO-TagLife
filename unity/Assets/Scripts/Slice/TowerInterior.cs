@@ -28,6 +28,9 @@ namespace ASBO.Slice
         public bool offices;
         /// <summary>The slowest single build step so far (one flat or store, one frame), for the perf checks.</summary>
         public static float WorstJobMs; public static string WorstJob;
+        /// <summary>Lift towers: two roomy flats a floor (the whole back, split in two), the front strips either side of the core as the
+        /// floor's drying room and residents' store, instead of four flats with two pokey ones at the front.</summary>
+        bool TwoFlats => lifts && !offices;
         public static void Worst(string reset) { Debug.Log($"[ASBO] worst build step: {WorstJobMs:0.0} ms ({WorstJob}), pinch check {(HomeBuilder.PinchCheck ? "on" : "off")}"); if (reset == "reset") WorstJobMs = 0f; }
         /// <summary>Perf test: walk up to a block as a player would and let its floors stream in; the worst frame's build time.</summary>
         public static void Stream(string key) { var r = new GameObject("TowerStream").AddComponent<StreamRun>(); r.key = key; }
@@ -78,7 +81,9 @@ namespace ASBO.Slice
             xL = insetL; xR = W - insetR;
             n0 = Mathf.CeilToInt(GF * 0.5f / 0.18f); n1 = Mathf.CeilToInt(FH * 0.5f / 0.18f);
             zH0 = lobbyZ + 0.02f; zH1 = zH0 + 1.15f; zL = zH1 + (Mathf.Max(n0, n1) - 1) * Tread;
-            zm = Mathf.Max(zL + 1.3f, D * 0.5f - 0.75f); if (!lifts) zm = Mathf.Max(zL + 1.2f, D * 0.42f); zc1 = zm + (lifts ? 1.5f : 1.3f);
+            zm = Mathf.Max(zL + 1.3f, D * 0.5f - 0.75f); if (!lifts) zm = Mathf.Max(zL + 1.2f, D * 0.42f);
+            if (TwoFlats) zm = zL + 1.3f;   // two big flats a floor across the back: the corridor runs as close to the front as the stair allows
+            zc1 = zm + (lifts ? 1.5f : 1.3f);
             // the party wall between the back flats: in a gap between the back windows near the middle if there is one
             splitX = (xL + xR) * 0.5f; float best = 99f;
             float y1 = Yf(1), y2 = Yf(2);
@@ -261,6 +266,7 @@ namespace ASBO.Slice
             {
                 var s = spans[i]; float wd = s.xb - s.xa;
                 string kind = wd < 2.0f ? "duct" : wd < 3.6f ? "chute" : offices ? "office" : f == 0 && !groundFlats ? gk[i] : "flat";
+                if (TwoFlats && f > 0 && i < 2 && kind != "duct") kind = i == 0 ? "drying" : "bikes";
                 fl.jobs.Add(new Job { xa = s.xa, xb = s.xb, za = s.za, zb = s.zb, front = s.front, ext = s.ext, bareL = s.bl, bareR = s.br, idx = i, kind = kind });
             }
             try { CoreFloor(fl); } catch (System.Exception e) { Debug.LogException(e); }
@@ -482,7 +488,7 @@ namespace ASBO.Slice
                 }
             }
             int id = seed * 1000 + f * 8 + j.idx; var rng = new System.Random(id * 31 + 17);
-            int no = (groundFlats ? f : f - 1) * 4 + j.idx + 1;
+            int no = TwoFlats ? (f - 1) * 2 + j.idx - 1 : (groundFlats ? f : f - 1) * 4 + j.idx + 1;
             var hb = new HomeBuilder { flat = true, rng = rng, seed = id, name = block + " flat " + no, x0 = 0f, mirror = false };
             hb.W = wf; hb.D = df; hb.U0 = 0.12f; hb.U1 = wf - 0.12f; hb.D0 = 0.12f; hb.D1 = df - 0.12f;
             float c = H - 0.25f; hb.Y = new[] { FloorTop, FloorTop + H, FloorTop + 2 * H }; hb.C = new[] { c, c + H, c + 2 * H };

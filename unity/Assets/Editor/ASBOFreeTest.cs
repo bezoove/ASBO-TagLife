@@ -273,6 +273,45 @@ namespace ASBO.EditorTools
         }
 
         /// <summary>Test controller: one state per fight clip (int "Clip"), to film them and pick out the punches.</summary>
+
+        /// <summary>Where in the sneak (0..1 of the take) the still crouch is frozen: both feet down, weight even.</summary>
+        public static float SneakHoldAt = -1f; // below 0: the whole stride averaged (feet side by side, the hunch kept)
+        /// <summary>A looping still pose taken from one moment of a clip (every curve flattened to its value there).</summary>
+        public static AnimationClip Hold(AnimationClip src, float at, string path)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            // reuse the asset in place: deleting and recreating it gave it a new id each time, and every controller built before
+            // the last one was left pointing at nothing
+            var c = AssetDatabase.LoadAssetAtPath<AnimationClip>(path); bool fresh = c == null;
+            if (fresh) c = new AnimationClip { name = Path.GetFileNameWithoutExtension(path), frameRate = 30 }; else c.ClearCurves();
+            float t = at * src.length;
+            var vals = new Dictionary<string, (EditorCurveBinding b, float v)>();
+            foreach (var b in AnimationUtility.GetCurveBindings(src))
+            {
+                var cv = AnimationUtility.GetEditorCurve(src, b); if (cv == null) continue;
+                float v = 0f; if (at >= 0f) v = cv.Evaluate(t); else { for (int i = 0; i < 40; i++) v += cv.Evaluate(src.length * i / 40f); v /= 40f; }
+                if (b.propertyName == "RootT.x" || b.propertyName == "RootT.z") v = 0f; // stay put
+                vals[b.propertyName] = (b, v);
+            }
+            if (at < 0f)
+            {
+                // averaged, the two sides come out lopsided (one knee in, one arm out): make it a square stance, left mirroring right,
+                // and nothing twisted or leant sideways
+                foreach (var k in vals.Keys.ToList())
+                {
+                    if (k.Contains("Left-Right") || k.Contains("Tilt Left") || k.Contains("Turn Left")) { vals[k] = (vals[k].b, 0f); continue; }
+                    if (!k.StartsWith("Left ")) continue; var r = "Right " + k.Substring(5);
+                    if (!vals.ContainsKey(r)) continue; float m = (vals[k].v + vals[r].v) * 0.5f; vals[k] = (vals[k].b, m); vals[r] = (vals[r].b, m);
+                }
+                foreach (var k in vals.Keys.ToList()) if (k.StartsWith("LeftHand") || k.StartsWith("RightHand") || k.StartsWith("LeftFoot") || k.StartsWith("RightFoot")) { }
+            }
+            foreach (var kv in vals) AnimationUtility.SetEditorCurve(c, kv.Value.b, AnimationCurve.Constant(0f, 1f, kv.Value.v));
+            var st = AnimationUtility.GetAnimationClipSettings(c); st.loopTime = true; st.keepOriginalPositionXZ = true; st.keepOriginalOrientation = true; st.keepOriginalPositionY = true;
+            AnimationUtility.SetAnimationClipSettings(c, st);
+            if (fresh) AssetDatabase.CreateAsset(c, path); else EditorUtility.SetDirty(c); return c;
+        }
+        public static void SetSneakHold(float at) { SneakHoldAt = at; BuildControllers(); }
+
         [MenuItem("ASBO/Test/7 Build Fight Test Controller")]
         public static void BuildFightTest()
         {
@@ -439,15 +478,19 @@ namespace ASBO.EditorTools
                 ct.blendType = BlendTreeType.Simple1D; ct.blendParameter = "MoveZ"; ct.useAutomaticThresholds = false;
                 // each clip at the speed it was captured at, so the feet stay planted (the crouch walk was being dragged along at
                 // more than twice its pace, which looked like shuffling along on your backside); quicker than that, the hunched sneak
-                float cw = Mathf.Clamp(cWalk.averageSpeed.magnitude, 0.4f, 0.8f);
-                ct.AddChild(cIdle, 0f); ct.AddChild(cWalk, cw);
+                // one posture throughout: the hunched sneak. Mixamo's crouch idle (a deep squat up on the toes) and crouch walk looked
+                // like a frog about to leap, so still is the sneak held mid-stride, and moving is the sneak at its own pace or quicker
                 var sneak = ASBOMixamo.ClipFrom("Sneaking Forward", "MX_Sneak");
                 if (sneak != null)
                 {
-                    float sv = Mathf.Max(1f, sneak.averageSpeed.magnitude); const float top = 1.6f;
-                    ct.AddChild(sneak, top); var kids = ct.children; kids[2].timeScale = top / sv; ct.children = kids;
-                    Debug.Log($"[ASBO] crouch: walk {cw:F2} m/s, sneak captured {sv:F2} m/s played at {top / sv:F2}x for {top} m/s");
+                    float sv = Mathf.Max(0.6f, sneak.averageSpeed.magnitude); const float top = 1.6f;
+                    var hold = Hold(sneak, SneakHoldAt, "Assets/Art/Anim/MX_SneakHold.anim");
+                    float slow = sv * 0.45f;
+                    ct.AddChild(hold, 0f); ct.AddChild(sneak, slow); ct.AddChild(sneak, top);
+                    var kids = ct.children; kids[1].timeScale = slow / sv; kids[2].timeScale = top / sv; ct.children = kids;
+                    Debug.Log($"[ASBO] crouch: sneak captured {sv:F2} m/s, held at {SneakHoldAt:F2}, slow {slow:F2} m/s, quick {top} m/s");
                 }
+                else { float cw = Mathf.Clamp(cWalk.averageSpeed.magnitude, 0.4f, 0.8f); ct.AddChild(cIdle, 0f); ct.AddChild(cWalk, cw); }
                 var down = ASBOMixamo.ClipFrom("Standing To Crouched", "MX_CrouchDown"); var upc = ASBOMixamo.ClipFrom("Crouched To Standing", "MX_CrouchUp");
                 if (down != null && upc != null)
                 {
