@@ -11,8 +11,8 @@ namespace ASBO.Slice
     /// <summary>Builds UMA (Unity Multipurpose Avatar) people with real modelled clothing for the game's Person.</summary>
     public static class UmaBody
     {
-        static RaceData male, female;
-        static List<UMAWardrobeRecipe> all;
+        internal static RaceData male, female;
+        internal static List<UMAWardrobeRecipe> all;
         static readonly Dictionary<string, RuntimeAnimatorController> ctrls = new Dictionary<string, RuntimeAnimatorController>();
         static readonly Dictionary<string, LocoSpeeds> speeds = new Dictionary<string, LocoSpeeds>();
 
@@ -28,7 +28,7 @@ namespace ASBO.Slice
             return s;
         }
 
-        static void Init()
+        internal static void Init()
         {
             if (all != null) return;
             var idx = UMAAssetIndexer.Instance;
@@ -42,7 +42,7 @@ namespace ASBO.Slice
 
         static readonly string[] Banned = { "underwear", "underpants", "bra", "swim", "challenger", "robe", "wrapped", "tights", "anime", "pigtail", "tornado", "pointy", "elf", "orc", "sylvan", "sprite", "glove", "shouder", "shoulder", "lace", "tanktop_zebra", "straps", "sportswear_top", "hive", "hoodie_turquoise", "bluewhite", "tshirt_turquoise" }; // printed brand names on hive/blueWhite/turquoise tee; the turquoise hoodie is open with nothing under it // hive = printed brand name; the turquoise hoodie is open with nothing under it
 
-        static List<UMAWardrobeRecipe> Pool(RaceData race, string slot, params string[] mustContainAny)
+        internal static List<UMAWardrobeRecipe> Pool(RaceData race, string slot, params string[] mustContainAny)
         {
             return all.Where(r => string.Equals(r.wardrobeSlot, slot, System.StringComparison.OrdinalIgnoreCase)
                 && (r.compatibleRaces == null || r.compatibleRaces.Count == 0 || r.compatibleRaces.Contains(race.raceName))
@@ -51,7 +51,7 @@ namespace ASBO.Slice
         }
 
         /// <summary>UMA's multi-pass card-hair shader ignores the shared "Hair" colour, so set its root/tip colours directly.</summary>
-        static void TintHair(UMAData d, Color c)
+        internal static void TintHair(UMAData d, Color c)
         {
             if (d == null) return;
             Color root = c * 0.75f, tip = Color.Lerp(c, Color.white, 0.12f); root.a = tip.a = c.a = 1f;
@@ -79,7 +79,7 @@ namespace ASBO.Slice
         }
 
         /// <summary>Colour individual garments by their overlays (before UMA builds its atlas), so a tint never spills onto skin or shoes sharing that atlas.</summary>
-        static bool TintOverlays(UMAData d, Dictionary<string, Color> tints)
+        internal static bool TintOverlays(UMAData d, Dictionary<string, Color> tints)
         {
             if (d == null || d.umaRecipe == null || tints.Count == 0) return false;
             bool changed = false;
@@ -181,6 +181,15 @@ namespace ASBO.Slice
                 tints["sweater_granit"] = tints["hoodie_grey"] = new Color(0.06f, 0.06f, 0.07f);
                 tints["pants_granit"] = tints["pants"] = new Color(0.07f, 0.07f, 0.08f);
             }
+            else if (isPlayer && PlayerLook.Current.Has)
+            {
+                // the player as they've made themselves (the look editor): their clothes, face and colours
+                var L = PlayerLook.Current;
+                for (int i = 0; i < L.slots.Count; i++) { if (string.IsNullOrEmpty(L.recipes[i])) continue; var r = all.FirstOrDefault(x => x.name == L.recipes[i]); if (r != null) wear.Add(r); }
+                var D = dca.predefinedDNA ?? (dca.predefinedDNA = new UMAPredefinedDNA());
+                for (int i = 0; i < L.dnaKeys.Count; i++) D.AddDNA(L.dnaKeys[i], L.dnaVals[i]);
+                for (int i = 0; i < L.tintKeys.Count; i++) tints[L.tintKeys[i]] = L.tintCols[i];
+            }
             else if (isPlayer)
             {
                 // the player: hoodie, trackies and trainers
@@ -258,7 +267,7 @@ namespace ASBO.Slice
                 if (!isMale) { D.AddDNA("breastSize", 0.4f + R() * 0.22f + belly * 0.1f); D.AddDNA("gluteusSize", 0.45f + build * 0.22f); }
                 residentAge = age;
             }
-            wear.Add(Pick(Pool(race, "Eyebrows"), rng));
+            if (!(isPlayer && PlayerLook.Current.Has)) wear.Add(Pick(Pool(race, "Eyebrows"), rng));
             foreach (var w in wear) if (w != null) dca.preloadWardrobeRecipes.recipes.Add(new DynamicCharacterAvatar.WardrobeRecipeListItem(w));
 
             // the original game's skin and hair palettes (mostly pale and pink: it's an English estate)
@@ -268,15 +277,18 @@ namespace ASBO.Slice
             string[] greyHex = { "#c8c4bd", "#e8e6e1", "#8a8a8a" };
             int si = rng.Next(20); var skin = HexC(skinHex[si < 9 ? 0 : si < 15 ? 1 : si < 17 ? 2 : si < 18 ? 3 : 4 + rng.Next(4)]);
             skin = Color.Lerp(skin, skin * new Color(1.02f, 0.93f, 0.9f), (float)rng.NextDouble() * 0.5f); // a bit of colour in the cheeks
+            if (isPlayer && PlayerLook.Current.Has) skin = PlayerLook.Current.skin;
             dca.SetRawColor("Skin", new OverlayColorData(3) { color = skin }, false);
             // the recipes' own colour slots: neutral, so nothing comes out purple
             foreach (var n in new[] { "Shoes01", "Shoes02" }) dca.SetRawColor(n, new OverlayColorData(3) { color = new Color(0.86f, 0.85f, 0.82f) }, false);
             foreach (var n in new[] { "ClothingTop01", "ClothingTop02", "ClothingTop03", "ClothingBottom01", "ClothingBottom02", "ClothingBottom03" })
                 dca.SetRawColor(n, new OverlayColorData(3) { color = new[] { new Color(0.2f, 0.2f, 0.22f), new Color(0.45f, 0.45f, 0.46f), new Color(0.16f, 0.22f, 0.36f), new Color(0.7f, 0.7f, 0.68f) }[rng.Next(4)] }, false);
-            var hairCol = isPlayer ? HexC("#2e2119") : residentAge > 0.75f ? HexC(greyHex[rng.Next(3)]) : HexC(hairHex[rng.Next(hairHex.Length)]);
+            var hairCol = isPlayer && PlayerLook.Current.Has ? PlayerLook.Current.hair : isPlayer ? HexC("#2e2119") : residentAge > 0.75f ? HexC(greyHex[rng.Next(3)]) : HexC(hairHex[rng.Next(hairHex.Length)]);
             dca.SetRawColor("Hair", new OverlayColorData(3) { color = hairCol }, false);
-            dca.SetRawColor("Eyes", new OverlayColorData(3) { color = Color.Lerp(new Color(0.3f, 0.2f, 0.1f), new Color(0.3f, 0.5f, 0.7f), (float)rng.NextDouble()) }, false);
+            dca.SetRawColor("Eyes", new OverlayColorData(3) { color = isPlayer && PlayerLook.Current.Has ? PlayerLook.Current.eyes : Color.Lerp(new Color(0.3f, 0.2f, 0.1f), new Color(0.3f, 0.5f, 0.7f), (float)rng.NextDouble()) }, false);
 
+            // the far-off LOD rewrites the mesh's triangles, so the townsfolk's meshes stay readable (the player doesn't use it)
+            if (!isPlayer) { dca.CharacterBegun = dca.CharacterBegun ?? new UMADataEvent(); dca.CharacterBegun.AddListener(d => d.markNotReadable = false); }
             dca.CharacterCreated = new UMADataEvent();
             dca.CharacterCreated.AddListener(d =>
             {
@@ -295,7 +307,13 @@ namespace ASBO.Slice
                 onReady?.Invoke(d);
             });
             if (dca.CharacterUpdated == null) dca.CharacterUpdated = new UMADataEvent();
-            dca.CharacterUpdated.AddListener(d => TintHair(d, hairCol));
+            dca.CharacterUpdated.AddListener(d => TintHair(d, isPlayer && PlayerLook.Current.Has ? PlayerLook.Current.hair : hairCol));
+            if (isPlayer)
+            {
+                // the player's own garment colours and accessories, again after every rebuild (the look editor changes them live)
+                dca.CharacterUpdated.AddListener(d => { if (PlayerLook.Current.Has) { var t = PlayerLook.Current.Tints(); if (t.Count > 0) TintOverlays(d, t); } Accessories.Apply(d, PlayerLook.Current.acc); });
+                dca.CharacterCreated.AddListener(d => Accessories.Apply(d, PlayerLook.Current.acc));
+            }
             go.SetActive(true);
             return dca;
         }

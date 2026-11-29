@@ -446,7 +446,7 @@ namespace ASBO.Slice
                         break;
                     case "salon":
                         Counter(r, ct, cl, body, "salon", false);
-                        for (int i = 0; i < 3; i++) Put(r, 'R', 0.9f, 0.9f, 1.9f, () => SalonChair(body), -1f, false);
+                        for (int i = 0; i < 3; i++) Put(r, 'R', 0.9f, 0.9f, 1.9f, () => SalonChair(body), -1f, false, new Spot { kind = "look", label = "Sit in the chair: a new look", tag = "barber" });
                         Put(r, 'L', 1.6f, 0.9f, 0.9f, () => SofaDraw(1.6f, body), -1f, false, new Spot { kind = "sit", label = "Sit down", tag = "sofa", seat = 0.46f });
                         Put(r, 'L', 0.6f, 0.3f, 1.0f, () => { B(Wood(body), 0, 0, 0.15f, 0.6f, 0.6f, 0.3f); }, -1f, false, new Spot { kind = "rummage", label = "Open the drawers", tag = "drawers" });
                         break;
@@ -456,6 +456,7 @@ namespace ASBO.Slice
                         for (int i = 0; i < 3; i++) Put(r, 'L', 0.95f, 0.45f, 1.9f, () => ShelfUnit(0.95f, 0.45f, 1.9f, 60 + i, false, 0.6f), -1f, false, new Spot { kind = "rummage", label = "Go through the bric-a-brac", tag = "stock" });
                         for (int i = 0; i < 2; i++) Put(r, 'R', 1.2f, 0.55f, 1.6f, () => RailDraw(1.2f, 9 + i), -1f, false, new Spot { kind = "rummage", label = "Go through the rail", tag = "rail" });
                         Put(r, 'F', 0.7f, 0.5f, 0.55f, () => CrateDraw(11, 0.7f, 0.5f, 0.5f), -1f, false, new Spot { kind = "rummage", label = "Dig through the toy bin", tag = "stock" });
+                        Put(r, 'L', 0.9f, 0.5f, 1.9f, () => { B(Fab(new Color(0.55f, 0.15f, 0.15f)), 0, 0, 0.25f, 0.9f, 1.9f, 0.04f); B(steel, 0, 1.92f, 0.25f, 0.95f, 0.03f, 0.5f); }, -1f, false, new Spot { kind = "look", label = "Try things on in the changing room", tag = "charity" });
                         break;
                     case "post":
                         Counter(r, inn.xMin + 0.4f, inn.width - 2.2f, body, "post", true);

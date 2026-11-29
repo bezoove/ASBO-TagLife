@@ -585,6 +585,92 @@ namespace ASBO.Slice
         }
         /// <summary>The indoor camera in a house's rooms: the shoulder view from each room's corner looking across, then first person
         /// (Shots/ic_*.png, from the game's own camera, so it's what you'd see).</summary>
+        /// <summary>The look editor: face close-up, hair, accessories on, a garment recoloured. Shots/lk_*.</summary>
+        public static void LookShots() { new GameObject("LookShots").AddComponent<RunLook>(); }
+        class RunLook : MonoBehaviour
+        {
+            static void FaceShot(string name)
+            {
+                var pc = FindFirstObjectByType<PlayerCtl>(); var a = pc != null ? pc.GetComponentInChildren<Animator>() : null; if (a == null || !a.isHuman) return;
+                var h = a.GetBoneTransform(HumanBodyBones.Head); var ch = a.GetBoneTransform(HumanBodyBones.Chest) ?? h; var f = pc.transform.forward; var r = pc.transform.right;
+                Vector3 hp = h.position + Vector3.up * 0.08f, c = hp + f * 0.75f + r * 0.35f + Vector3.up * 0.05f; DebugCmd.ShotAt(c.x, c.y, c.z, hp.x, hp.y - 0.12f, hp.z, name + "_front");
+                c = hp - f * 0.2f + r * 0.8f; DebugCmd.ShotAt(c.x, c.y, c.z, hp.x, hp.y - 0.05f, hp.z, name + "_side");
+                var lw = a.GetBoneTransform(HumanBodyBones.LeftHand); if (lw != null) { var wp = lw.position; c = wp + f * 0.5f - r * 0.3f + Vector3.up * 0.15f; DebugCmd.ShotAt(c.x, c.y, c.z, wp.x, wp.y, wp.z, name + "_wrist"); }
+                var cp = ch.position; c = cp + f * 1.1f + Vector3.up * 0.1f; DebugCmd.ShotAt(c.x, c.y, c.z, cp.x, cp.y, cp.z, name + "_chest");
+            }
+            IEnumerator Start()
+            {
+                yield return new WaitForSeconds(1f);
+                var ed = LookEditor.Show(); yield return new WaitForSeconds(2f);
+                var tab = typeof(LookEditor).GetField("tab", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                DebugCmd.Shot("lk_0_body"); yield return new WaitForSeconds(0.4f);
+                tab.SetValue(ed, 1); yield return new WaitForSeconds(1.5f); DebugCmd.Shot("lk_1_face"); yield return new WaitForSeconds(0.4f);
+                var acc = typeof(LookEditor).GetMethod("Acc", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                foreach (var id in new[] { "cap", "shades", "chain", "watch", "studs" }) acc.Invoke(ed, new object[] { id });
+                tab.SetValue(ed, 7); yield return new WaitForSeconds(1.5f); DebugCmd.Shot("lk_2_acc_close"); yield return new WaitForSeconds(0.4f);
+                tab.SetValue(ed, 0); yield return new WaitForSeconds(1.5f); DebugCmd.Shot("lk_3_acc_body"); yield return new WaitForSeconds(0.4f);
+                FaceShot("lk_face_a");
+                foreach (var id in new[] { "cap", "beanie", "shades", "glasses", "headphones", "bumbag" }) acc.Invoke(ed, new object[] { id });
+                tab.SetValue(ed, 2); yield return new WaitForSeconds(1.5f); DebugCmd.Shot("lk_4_beanie_glasses"); yield return new WaitForSeconds(0.4f);
+                FaceShot("lk_face_b");
+                var rnd = typeof(LookEditor).GetMethod("Randomise", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                rnd.Invoke(ed, null); tab.SetValue(ed, 4); yield return new WaitForSeconds(2.5f); DebugCmd.Shot("lk_5_random"); yield return new WaitForSeconds(0.4f);
+                var L = PlayerLook.Current; Debug.Log($"[ASBO] look: male {L.male} wearing {string.Join(",", L.recipes)} acc {string.Join(",", L.acc)}");
+                Destroy(ed.gameObject); Destroy(gameObject);
+            }
+        }
+
+        /// <summary>The garage: a car at Spray &amp; Slam done up four ways, photographed. Shots/views/gar_*.</summary>
+        public static void GarageShots() { new GameObject("GarageShots").AddComponent<RunGarage>(); }
+        class RunGarage : MonoBehaviour
+        {
+            IEnumerator Start()
+            {
+                yield return new WaitForSeconds(1f);
+                var shop = FindFirstObjectByType<SprayShop>(FindObjectsInactive.Include); Vector3 b = shop != null ? shop.bay : new Vector3(233f, 0f, -105.5f);
+                Debug.Log($"[ASBO] garage: shop {(shop != null)} active {(shop != null && shop.isActiveAndEnabled)} at {b}");
+                var car = PlayerCar.Create(b + Vector3.up * 0.3f, 0f, new Color(0.1f, 0.2f, 0.42f)); car.mine = true;
+                yield return new WaitForSeconds(1.5f);
+                var looks = new[]
+                {
+                    new CarLook(),
+                    new CarLook { hasPaint = true, paint = CarLook.Paints[12], finish = 3, tint = 2, wheelCol = 1, wheelSize = 2, drop = 3, spoiler = 2, kit = 1, glow = 0 },
+                    new CarLook { hasPaint = true, paint = CarLook.Paints[6], finish = 2, tint = 3, wheelCol = 2, wheelSize = 1, drop = 2, spoiler = 1, kit = 0, glow = 1 },
+                    new CarLook { hasPaint = true, paint = CarLook.Paints[0], finish = 1, tint = 1, wheelCol = 0, wheelSize = 0, drop = 1, spoiler = 0, kit = 1, glow = -1 },
+                };
+                var mats = new System.Collections.Generic.List<string>();
+                foreach (var r in car.Vis.GetComponentsInChildren<MeshRenderer>(true)) foreach (var m in r.sharedMaterials) if (m != null && !mats.Contains(m.name)) mats.Add(m.name);
+                Debug.Log("[ASBO] garage mats: " + string.Join(" | ", mats));
+                var p = car.transform.position; var f = car.transform.forward; var rt = car.transform.right;
+                for (int i = 0; i < looks.Length; i++)
+                {
+                    CarMods.Apply(car, looks[i]); yield return new WaitForSeconds(0.6f);
+                    var c1 = p + f * 4.2f + rt * 2.6f + Vector3.up * 1.3f; DebugCmd.ShotAt(c1.x, c1.y, c1.z, p.x, p.y + 0.5f, p.z, $"gar_{i}_front");
+                    var c2 = p - f * 4.2f - rt * 2.4f + Vector3.up * 1.2f; DebugCmd.ShotAt(c2.x, c2.y, c2.z, p.x, p.y + 0.5f, p.z, $"gar_{i}_rear");
+                }
+                var o = p + Vector3.forward * 14f + Vector3.up * 5f; DebugCmd.ShotAt(o.x, o.y, o.z, p.x, p.y + 2f, p.z - 3f, "gar_shop");
+                Destroy(car.gameObject); Destroy(gameObject);
+            }
+        }
+
+        /// <summary>The intro: cards, the desk, the gate, the crew pick. Shots/in_*.</summary>
+        public static void IntroShots() { new GameObject("IntroShots").AddComponent<RunIntro>(); }
+        class RunIntro : MonoBehaviour
+        {
+            IEnumerator Start()
+            {
+                yield return new WaitForSeconds(1f);
+                Intro.Begin(); yield return new WaitForSeconds(2.5f); DebugCmd.Shot("in_0_cards");
+                var it = Intro.I; var tp = typeof(Intro); var F = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                yield return new WaitForSeconds(4f); DebugCmd.Shot("in_1_desk");
+                tp.GetMethod("Next", F).Invoke(it, new object[] { 2, tp.GetField("Gate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null), "", 0.5f });
+                yield return new WaitForSeconds(2.5f); DebugCmd.Shot("in_2_gate");
+                tp.GetField("stage", F).SetValue(it, 3); tp.GetField("fadeTo", F).SetValue(it, 0.6f);
+                yield return new WaitForSeconds(2f); DebugCmd.Shot("in_3_crews");
+                Destroy(it.gameObject); Intro.Reset(); Destroy(gameObject);
+            }
+        }
+
         public static void IndoorCam(int house) { new GameObject("IndoorCam").AddComponent<RunIndoorCam>().house = house; }
         class RunIndoorCam : MonoBehaviour
         {

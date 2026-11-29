@@ -143,6 +143,7 @@ namespace ASBO.Slice
                 case "sit": { float yaw = transform.eulerAngles.y + s.yaw; pc.SitOn(w + Vector3.up * Mathf.Max(0f, s.h - 0.46f) + Quaternion.Euler(0, yaw, 0) * new Vector3(0f, 0f, -0.08f), yaw); break; }
                 case "lie": pw.Say("You sit on the edge of the bed. It creaks."); { float yaw = transform.eulerAngles.y + s.yaw; pc.SitOn(w + Vector3.up * 0.05f + Quaternion.Euler(0, yaw, 0) * new Vector3(0f, 0f, 0.2f), yaw); } break;
                 case "tv": ToggleTv(i, w, pw); break;
+                case "look": LookEditor.Show(s.tag == "barber" ? "The barber's chair" : s.tag == "charity" ? "The changing room" : "The mirror"); break;
                 case "nick":
                     {
                         // a bought-in valuable you can see (laptop, console, guitar): it goes in your pocket and off the table

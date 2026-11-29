@@ -252,6 +252,7 @@ namespace ASBO.Slice
             // crouch (Z / pad right stick click / the touch button): a slow, quiet sneak; stand up again only where there's headroom
             if ((kb != null && kb.zKey.wasPressedThisFrame) || (pad != null && pad.rightStickButton.wasPressedThisFrame) || crouchTap) { crouchTap = false; SetCrouch(!crouched); }
             // first person indoors (V / the VIEW button): handy for going through a room; back to the shoulder view outside
+            if (kb != null && kb.lKey.wasPressedThisFrame && !LookEditor.Open) LookEditor.Show(); // the look editor anywhere (keyboard)
             if ((kb != null && kb.vKey.wasPressedThisFrame) || viewTap) { viewTap = false; FirstPerson = !FirstPerson; World.Toast(FirstPerson ? "First person (indoors). Tap VIEW to go back." : "Over the shoulder.", 0); }
             bool sprintHeld = (kb != null && kb.leftShiftKey.isPressed) || (pad != null && pad.leftStickButton.isPressed) || touchStick && FloatStick.Sprint;
             if (crouched && sprintHeld && mag > 0.5f) SetCrouch(false); // breaking cover: straight up out of the crouch and away

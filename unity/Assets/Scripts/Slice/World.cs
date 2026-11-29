@@ -102,11 +102,12 @@ namespace ASBO.Slice
                 Vector3 at = rccCar != null ? rccCar.transform.position : new Vector3(-14f, 0f, -26.3f); float yaw = rccCar != null ? rccCar.transform.eulerAngles.y : 90f;
                 if (rccCar != null) rccCar.gameObject.SetActive(false);
                 if (Physics.Raycast(at + Vector3.up * 2f, Vector3.down, out var gh, 5f, ~((1 << 2) | (1 << 31)), QueryTriggerInteraction.Ignore)) at.y = gh.point.y;
-                PlayerCar.Create(at, yaw, new Color(0.1f, 0.2f, 0.42f)).transform.SetParent(Root, true);
+                { var own = PlayerCar.Create(at, yaw, new Color(0.1f, 0.2f, 0.42f)); own.transform.SetParent(Root, true); own.mine = true; CarMods.Apply(own, CarLook.Current); }
             }
             var pl = MakePerson(new Vector3(-17f, 0, -23.9f), new Color(0.2f, 0.4f, 0.8f), new Color(0.12f, 0.12f, 0.2f), "Player", true);
             pl.transform.rotation = Quaternion.Euler(0, 90f, 0);
             pl.gameObject.AddComponent<PlayerCtl>().Setup(car);
+            Intro.MaybeBegin(); // release day, first time on a phone
         }
 
         void BuildPeople()

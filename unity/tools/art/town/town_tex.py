@@ -387,7 +387,7 @@ SERVICE_SIGNS = [  # long boards: (text, small text, background, text colour)
     ("SWAP SHOP PAWNBROKERS", "WE BUY  WE SELL  CASH LOANS", (120, 20, 40), (255, 215, 80)), ("BRIGGS SCRAP METAL", "CARS WANTED  CASH PAID", (60, 60, 60), (255, 120, 0)),
     ("UNIT TO LET", "01632 960 222", (230, 230, 225), (200, 30, 30)), ("CARPET KING", "WAREHOUSE CLEARANCE", (40, 40, 120), (255, 255, 255)),
     ("NO BALL GAMES", "", (240, 240, 235), (200, 30, 30)), ("PAY & DISPLAY", "CAR PARK", (30, 90, 180), (255, 255, 255)),
-    ("CUSTODY", "AUTHORISED PERSONNEL ONLY", (20, 50, 130), (255, 255, 255)), ("STAFF ONLY", "", (240, 240, 240), (30, 30, 30)),
+    ("CUSTODY", "AUTHORISED PERSONNEL ONLY", (20, 50, 130), (255, 255, 255)), ("SPRAY & SLAM", "RESPRAYS  ALLOYS  TINTS  BODY KITS", (20, 20, 24), (255, 60, 170)),
 ]
 
 def service_signs():

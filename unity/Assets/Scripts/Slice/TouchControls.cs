@@ -18,6 +18,9 @@ namespace ASBO.Slice
     public class TouchControls : MonoBehaviour
     {
         public static bool Editing => I != null && I.editing;
+        static TouchControls inst;
+        /// <summary>Hide or show the on-screen controls (menus that take the whole screen).</summary>
+        public static void Show(bool on) { if (inst != null && inst.canvas != null) inst.canvas.enabled = on; }
         public static bool Wanted => Application.isMobilePlatform || PlayerPrefs.GetInt("asbo_touch", 0) == 1;
         public static TouchControls I;
 
@@ -156,7 +159,7 @@ namespace ASBO.Slice
         {
             if (disc == null) { disc = Circle(true); ring = Circle(false); }
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            canvas = gameObject.AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 100;
+            inst = this;             canvas = gameObject.AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 100;
             var cs = gameObject.AddComponent<CanvasScaler>(); cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; cs.referenceResolution = new Vector2(1920, 1080); cs.matchWidthOrHeight = 0.6f;
             gameObject.AddComponent<GraphicRaycaster>();
             root = (RectTransform)transform;

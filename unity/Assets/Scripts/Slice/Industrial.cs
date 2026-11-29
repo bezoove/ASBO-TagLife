@@ -214,8 +214,11 @@ namespace ASBO.Slice
                 u.Shell(uf, 0f, 1.2f, brick, TownMats.panel, null, null, new[] { Bld.Door(4f, 6f, 1.2f), Bld.Door(12f, 18f, 1.2f) }, null);
                 u.Shell(uf, 1.2f, 7f, Clad, TownMats.panel, null, null, new[] { Bld.Door(4f, 6f, 2.4f), Bld.Door(12f, 18f, 5f) }, null);
                 u.Roof(uf, 7f, 0.6f, Clad); u.Slab(uf, 0.05f, TownMats.panelDark, null);
-                u.Box(TownMats.rollerDoor, V(x1 - 18f, 0.05f, -100f), V(x1 - 12f, 5f, -99.92f), true, true);
-                u.Sign(TownMats.signsServices, Bld.SignCell(18), V((x0 + x1) * 0.5f + 4f, 5.8f, -99.95f), Vector3.forward, 6f, 1f);
+                bool spray = x0 < 250f; // the first unit's been taken: Spray & Slam, the respray and tuning shop
+                if (!spray) u.Box(TownMats.rollerDoor, V(x1 - 18f, 0.05f, -100f), V(x1 - 12f, 5f, -99.92f), true, true);
+                else u.Box(TownMats.rollerDoor, V(x1 - 18f, 4.4f, -100f), V(x1 - 12f, 5f, -99.92f), true, true); // shutter rolled up
+                u.Sign(TownMats.signsServices, Bld.SignCell(spray ? 23 : 18), V((x0 + x1) * 0.5f + 4f, 5.8f, -99.95f), Vector3.forward, spray ? 9f : 6f, spray ? 1.5f : 1f);
+                if (spray) SprayAndSlam(u, x0, x1, g);
                 u.Done();
             }
             Apron(k, R(236f, -86.6f, 288f, -82f)); Apron(k, R(214f, -100f, 288f, -93.4f));
@@ -225,6 +228,28 @@ namespace ASBO.Slice
             s.Sign(TownMats.signsServices, Bld.SignCell(13), V(208.75f, 1.9f, -45f), Vector3.left, 4.2f, 0.7f);
             s.Done();
             k.Build("Road", g, true, ShadowCastingMode.Off); kerb.Build("Kerbs", g, true, ShadowCastingMode.Off);
+        }
+
+        /// <summary>Inside Spray &amp; Slam: the bay in front of the shutter, a booth of strip lights, tool lockers, a bench, tyres, paint tins.</summary>
+        static void SprayAndSlam(Bld u, float x0, float x1, Transform g)
+        {
+            float bx = x1 - 15f; var rng = new System.Random(77);
+            // bay markings and the booth lights over it
+            u.Box(TownMats.hiVis ?? E.black, V(bx - 1.6f, 0.06f, -110f), V(bx - 1.5f, 0.07f, -101f), false);
+            u.Box(TownMats.hiVis ?? E.black, V(bx + 1.5f, 0.06f, -110f), V(bx + 1.6f, 0.07f, -101f), false);
+            for (int i = 0; i < 3; i++) { u.Strip(V(bx - 1.2f, 6.4f, -103f - i * 3f), i == 1); u.Strip(V(bx + 1.2f, 6.4f, -103f - i * 3f), false); }
+            u.Store("tool_locker", V(x0 + 1.2f, 0.06f, -126.5f), 0f, V(1.0f, 1.9f, 0.5f));
+            u.Store("tool_locker", V(x0 + 2.4f, 0.06f, -126.5f), 0f, V(1.0f, 1.9f, 0.5f));
+            u.Store("workbench", V(x0 + 6f, 0.06f, -126.6f), 0f, V(2.0f, 1.0f, 0.7f));
+            u.Store("drill_press", V(x0 + 9f, 0.06f, -126.4f), 0f, V(0.6f, 1.7f, 0.6f));
+            // stacked tyres and paint tins
+            var tyre = TownMats.tyre ?? E.black;
+            for (int t = 0; t < 3; t++) for (int h = 0; h < 4; h++) u.Box(tyre, V(x1 - 2.4f - t * 0.75f, 0.06f + h * 0.22f, -127.4f), V(x1 - 1.75f - t * 0.75f, 0.26f + h * 0.22f, -126.75f), h == 0);
+            Color[] tins = { new Color(0.9f, 0.2f, 0.6f), new Color(0.15f, 0.45f, 0.9f), new Color(0.95f, 0.8f, 0.1f), new Color(0.1f, 0.1f, 0.1f), new Color(0.85f, 0.15f, 0.1f) };
+            for (int i = 0; i < 10; i++) { var m = HomeBuilder.FlatMetal(tins[i % tins.Length], 0.6f, 0.4f); float tx = x0 + 12f + (i % 5) * 0.32f, ty = 0.98f + (i / 5) * 0.32f; u.Box(m, V(tx, ty, -127.6f), V(tx + 0.26f, ty + 0.28f, -127.34f), false); }
+            u.Box(TownMats.panel ?? E.black, V(x0 + 11.8f, 0.06f, -127.8f), V(x0 + 13.7f, 0.95f, -127.2f), true); u.Box(TownMats.panel ?? E.black, V(x0 + 11.8f, 0.94f, -127.8f), V(x0 + 13.7f, 0.98f, -127.2f), false);
+            var shop = new GameObject("Spray & Slam bay").AddComponent<SprayShop>(); shop.transform.SetParent(g, false);
+            shop.bay = V(bx, 0f, -105.5f); shop.yaw = 0f; // nose out to the road
         }
 
         /// <summary>Wrecks in the scrapyard (runtime: they're the cars from CarKit).</summary>

@@ -132,7 +132,7 @@ COL = {'ceramic': (0.95, 0.95, 0.93), 'chrome': (0.75, 0.77, 0.8), 'seat': (0.98
        'fabric': (0.35, 0.4, 0.55), 'cushion': (0.45, 0.5, 0.65), 'leg': (0.2, 0.15, 0.1), 'frame': (0.45, 0.32, 0.2), 'sheet': (0.95, 0.95, 0.95),
        'duvet': (0.55, 0.65, 0.8), 'pillow': (0.97, 0.97, 0.95), 'plastic': (0.12, 0.12, 0.13), 'screen': (0.03, 0.04, 0.05), 'white': (0.93, 0.93, 0.95),
        'trim': (0.5, 0.5, 0.52), 'hob': (0.05, 0.05, 0.05), 'wood': (0.5, 0.35, 0.2), 'metal': (0.25, 0.25, 0.27), 'shade': (0.9, 0.85, 0.7),
-       'pot': (0.7, 0.4, 0.25), 'leaf': (0.2, 0.5, 0.2), 'label': (0.8, 0.3, 0.2), 'cap': (0.9, 0.9, 0.9), 'strip': (1, 1, 0.9), 'glow': (1, 1, 0.8), 'steel': (0.6, 0.62, 0.65), 'dark': (0.1, 0.1, 0.1), 'helmet': (0.95, 0.85, 0.1), 'tunic': (0.15, 0.15, 0.12), 'hivis': (0.9, 0.95, 0.3), 'boot': (0.05, 0.05, 0.05), 'blanket': (0.4, 0.55, 0.8), 'body': (0.7, 0.1, 0.1), 'goods': (0.9, 0.5, 0.2), 'bag': (0.05, 0.05, 0.06), 'card': (0.65, 0.5, 0.33), 'shoe': (0.95, 0.95, 0.95), 'sole': (0.2, 0.2, 0.2), 'paper': (0.9, 0.9, 0.85), 'plastic2': (0.85, 0.85, 0.9), 'oil': (0.8, 0.6, 0.1), 'food': (0.8, 0.55, 0.25), 'can': (0.7, 0.1, 0.1), 'menu': (0.15, 0.15, 0.2), 'top': (0.9, 0.9, 0.88)}
+       'pot': (0.7, 0.4, 0.25), 'leaf': (0.2, 0.5, 0.2), 'label': (0.8, 0.3, 0.2), 'cap': (0.9, 0.9, 0.9), 'strip': (1, 1, 0.9), 'glow': (1, 1, 0.8), 'steel': (0.6, 0.62, 0.65), 'dark': (0.1, 0.1, 0.1), 'helmet': (0.95, 0.85, 0.1), 'tunic': (0.15, 0.15, 0.12), 'hivis': (0.9, 0.95, 0.3), 'boot': (0.05, 0.05, 0.05), 'blanket': (0.4, 0.55, 0.8), 'body': (0.7, 0.1, 0.1), 'goods': (0.9, 0.5, 0.2), 'bag': (0.05, 0.05, 0.06), 'card': (0.65, 0.5, 0.33), 'shoe': (0.95, 0.95, 0.95), 'sole': (0.2, 0.2, 0.2), 'paper': (0.9, 0.9, 0.85), 'plastic2': (0.85, 0.85, 0.9), 'oil': (0.8, 0.6, 0.1), 'food': (0.8, 0.55, 0.25), 'can': (0.7, 0.1, 0.1), 'menu': (0.15, 0.15, 0.2), 'top': (0.9, 0.9, 0.88), 'fabric2': (0.3, 0.3, 0.35), 'lens': (0.05, 0.05, 0.08), 'clear': (0.8, 0.85, 0.9), 'frame': (0.1, 0.1, 0.1), 'gold': (0.9, 0.7, 0.2), 'strap': (0.15, 0.15, 0.15)}
 
 
 def preview(name):
@@ -609,7 +609,61 @@ def takeaway():
     export('cafe_table')
 
 
+def accessories():
+    # worn things, modelled round the head/neck/wrist they sit on (origin where they attach, front +Y, up +Z)
+    # a baseball cap: a dome over the crown (origin on the head's crown line) and a curved peak
+    lathe('fabric', [(0.0, 0.11), (0.05, 0.105), (0.085, 0.085), (0.1, 0.05), (0.104, 0.0), (0.098, 0.0), (0.094, 0.05), (0.08, 0.08), (0.045, 0.1), (0.0, 0.105)], seg=20, sy=1.12)
+    bm = bmesh.new(); vs = []
+    for i in range(9):
+        a = math.radians(-60 + i * 15); vs.append((math.sin(a) * 0.1, 0.1 + math.cos(a) * 0.075 - 0.075 + 0.01))
+    ring_in = [bm.verts.new((x, y * 1.12 + 0.0, 0.005)) for (x, y) in [(math.sin(math.radians(-60 + i * 15)) * 0.1, math.cos(math.radians(-60 + i * 15)) * 0.1) for i in range(9)]]
+    ring_out = [bm.verts.new((v.co.x * 1.0, v.co.y + 0.075 * (1 - abs(v.co.x) / 0.1) + 0.02, -0.01 - 0.01 * (1 - abs(v.co.x) / 0.1))) for v in ring_in]
+    for i in range(8): bm.faces.new((ring_in[i], ring_in[i + 1], ring_out[i + 1], ring_out[i]))
+    o = obj_from_bm(bm, 'fabric2'); o['smooth'] = True; so = o.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.006
+    export('acc_cap')
+    # a beanie: a snug rounded hat with a turned-up band
+    lathe('fabric', [(0.0, 0.125), (0.05, 0.12), (0.088, 0.095), (0.104, 0.05), (0.106, 0.02), (0.0, 0.02)], seg=20, sy=1.12)
+    lathe('fabric2', [(0.108, -0.015), (0.112, 0.0), (0.112, 0.03), (0.106, 0.035), (0.102, -0.015)], seg=20, sy=1.12)
+    export('acc_beanie')
+    # sunglasses and reading glasses: two lenses, a bridge, arms back to the ears (origin at the bridge)
+    for gl, slot in (('acc_shades', 'lens'), ('acc_glasses', 'clear')):
+        for x in (-0.033, 0.033):
+            rbox(slot, x, 0.0, -0.02, 0.05, 0.004, 0.036 if gl == 'acc_shades' else 0.032, bev=0.014, seg=3)
+            lathe('frame', [(0.024, -0.002), (0.028, -0.002), (0.028, 0.002), (0.024, 0.002)], seg=14, cx=x, sx=1.0, sy=1.0).rotation_euler = (math.radians(90), 0, 0)
+        tube('frame', [(-0.009, 0.0, 0.003), (0.0, 0.003, 0.006), (0.009, 0.0, 0.003)], 0.002, seg=4)
+        for sx in (-1, 1): tube('frame', [(sx * 0.06, 0.0, 0.0), (sx * 0.068, -0.05, 0.0), (sx * 0.07, -0.1, -0.012)], 0.0022, seg=4)
+        export(gl)
+    # a gold chain round the neck, hanging lower at the front (origin at the neck's base)
+    pts = []
+    for i in range(33):
+        a = 2 * math.pi * i / 32; x = math.sin(a) * 0.072; y = math.cos(a) * 0.07; z = -0.02 - 0.05 * max(0.0, math.cos(a)) ** 2
+        pts.append((x, y, z))
+    tube('gold', pts, 0.0035, seg=6)
+    export('acc_chain')
+    # a watch: a strap ring round the wrist and the face on top (origin at the wrist, the arm along Y)
+    lathe('strap', [(0.03, -0.011), (0.034, -0.011), (0.034, 0.011), (0.03, 0.011)], seg=16, sx=1.0, sy=0.8).rotation_euler = (math.radians(90), 0, 0)
+    cyl('gold', 0.0, 0.0, 0.03, 0.018, 0.008, seg=16)
+    cyl('lens', 0.0, 0.0, 0.0375, 0.015, 0.002, seg=16)
+    export('acc_watch')
+    # headphones round the neck: the band behind, the cups resting on the collarbones
+    pts = [(math.cos(math.radians(a)) * 0.085, -math.sin(math.radians(a)) * 0.06 - 0.01, 0.0) for a in range(-10, 191, 10)]
+    tube('plastic', pts, 0.008, seg=6)
+    for sx in (-1, 1):
+        c = cyl('plastic', sx * 0.09, 0.02, -0.03, 0.035, 0.03, seg=16, axis='X'); c.rotation_euler = (0, 0, math.radians(sx * 20))
+        cyl('fabric', sx * 0.075, 0.025, -0.03, 0.03, 0.012, seg=16, axis='X')
+    export('acc_headphones')
+    # a bum bag worn across the chest: a soft pouch with a zip line and the strap
+    rbox('fabric', 0.0, 0.0, -0.06, 0.24, 0.07, 0.12, bev=0.03, seg=3)
+    rbox('gold', 0.0, 0.036, 0.0, 0.2, 0.004, 0.006, bev=0.0)
+    pts = [(-0.12, 0.0, 0.0), (-0.16, -0.06, 0.1), (-0.1, -0.14, 0.25), (0.05, -0.16, 0.33), (0.14, -0.12, 0.3), (0.17, -0.05, 0.15), (0.12, 0.0, 0.0)]
+    tube('strap', pts, 0.008, seg=5)
+    export('acc_bumbag')
+    # stud earrings (both ears)
+    for x in (-0.078, 0.078): lathe('gold', [(0.0, 0.0), (0.006, 0.0), (0.006, 0.004), (0.0, 0.006)], seg=10, cx=x)
+    export('acc_studs')
+
+
 if __name__ == '__main__':
     clear()
-    for f in (toilet, basin, bath, shower, sofa_parts, bed_parts, tellies, appliances, chairs, lamps_and_bits, shop_goods, shop_fittings, services, clutter, takeaway):
+    for f in (toilet, basin, bath, shower, sofa_parts, bed_parts, tellies, appliances, chairs, lamps_and_bits, shop_goods, shop_fittings, services, clutter, takeaway, accessories):
         f()

@@ -58,7 +58,7 @@ namespace ASBO.Slice
         {
             uma = true;
             int h = isPlayer ? 20261120 : Mathf.Abs(GetInstanceID() * 7919 + (int)(transform.position.x * 13f)); // the player always looks the same
-            male = isPlayer || (string.IsNullOrEmpty(model) ? (h % 2) == 1 : model.StartsWith("m_"));
+            male = isPlayer ? PlayerLook.Current.male : (string.IsNullOrEmpty(model) ? (h % 2) == 1 : model.StartsWith("m_"));
             if (isParamedic || label == "Paramedic") male = (h % 3) != 0;
             // about one bloke in five on the estate is half-cut, all day
             drunk = !isPlayer && male && !isParamedic && label != null && label.Contains("@") && (h / 7) % 5 == 0;
@@ -81,6 +81,14 @@ namespace ASBO.Slice
                 trigger.isTrigger = true; trigger.center = new Vector3(0, 0.9f, 0); trigger.radius = 0.33f; trigger.height = 1.8f;
                 rootRb = gameObject.AddComponent<Rigidbody>(); rootRb.isKinematic = true;
             }
+        }
+
+        /// <summary>Make the body again from scratch (the look editor, when the player changes between male and female).</summary>
+        public void RebuildBody()
+        {
+            if (!uma) return;
+            var old = transform.Find("Body"); if (old != null) { old.name = "Body_old"; Destroy(old.gameObject); }
+            anim = null; BuildUma();
         }
 
         /// <summary>Which way of talking (Variant 0, 0.5, 1), walking and running (Gait 0, 1) and standing about (IdleVar 0..6) this person has, for good.</summary>

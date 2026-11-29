@@ -57,6 +57,9 @@ namespace ASBO.Slice
         public Vector3 Velocity => rb != null ? rb.linearVelocity : Vector3.zero;
         public float SignedSpeed => sp;
         public static PlayerCar I;
+        /// <summary>Your own motor (gets your garage mods).</summary>
+        public bool mine;
+        public Transform Vis => vis; public Transform[] Wheels => wheels;
 
         public static PlayerCar Create(Vector3 pos, float yaw, Color paint, string model = null, CarKit.Wear wear = CarKit.Wear.Clean, int seed = 4242, Transform parent = null)
         {
