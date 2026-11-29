@@ -186,6 +186,15 @@ namespace ASBO.Slice
             furnK.Push(p, yaw); bool ok = Fixtures.Draw(furnK, name, m ?? FxSlot, Vector3.zero, scale ?? Vector3.one, 0f); furnK.Pop(); return ok;
         }
 
+        /// <summary>A bought-in piece (StoreKit) on the floor at p facing yaw, fitted inside fit; solid if asked. False if not in this build.</summary>
+        public bool Store(string cat, Vector3 p, float yaw, Vector3 fit, bool isSolid = true, System.Random rng = null)
+        {
+            var m = Matrix4x4.TRS(g.InverseTransformPoint(p), Quaternion.Euler(0f, yaw, 0f) * Quaternion.Inverse(g.rotation), Vector3.one);
+            var go = StoreKit.Place(StoreKit.Holder(g), cat, m, fit, rng); if (go == null) return false;
+            if (isSolid) { var e = Vabs(Quaternion.Euler(0, yaw, 0) * new Vector3(fit.x * 0.5f, 0f, fit.z * 0.5f)); solid.Add((p - new Vector3(e.x, 0f, e.z), p + new Vector3(e.x, fit.y, e.z))); }
+            return true;
+        }
+
         public void Desk(Vector3 p, float yaw, bool pc = true)
         {
             furnK.Push(p, yaw);

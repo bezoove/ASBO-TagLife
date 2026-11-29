@@ -120,7 +120,7 @@ namespace ASBO.Slice
                 cutBase[r.lv] = cutCells[r.lv];
             }
             lastCand = c; lastWall = c.wall; r.taken.Add(c.fp);
-            furn.Push(P(c.cu, Y[r.lv], c.cd), WorldYaw(c.fu, c.fd)); draw(); furn.Pop();
+            curRoom = r; furn.Push(P(c.cu, Y[r.lv], c.cd), WorldYaw(c.fu, c.fd)); draw(); furn.Pop(); curRoom = null;
             if (collide && h > 0.05f) solids.Add((P(c.cu, Y[r.lv] + h / 2, c.cd), new Vector3(c.fp.width, h, c.fp.height), 0f));
             if (kind != null) AddSpot(r, kind, label, tag, c.cu, c.cd, Y[r.lv], c.fu, c.fd, hidden, seat);
             return true;
@@ -144,6 +144,25 @@ namespace ASBO.Slice
         }
 
         /// <summary>Small stuff on the floor: anywhere free, any way round.</summary>
+        // ------------------------------------------------------------------ bought-in pieces (StoreKit): dropped in where the boxes used to be drawn
+        Room curRoom; int storeN;
+        /// <summary>A bought-in piece of kind cat at (x, y, z) in the current item frame, fitted inside fit; false if none in this build.</summary>
+        GameObject StoreGo(string cat, Vector3 fit, float x = 0f, float y = 0f, float z = 0f, float yaw = 0f, bool upToSize = false)
+        {
+            if (!StoreKit.Has(cat)) return null;
+            var go = StoreKit.Place(StoreKit.Holder(root), cat, furn.M * Matrix4x4.TRS(new Vector3(x, y, z), Quaternion.Euler(0f, yaw, 0f), Vector3.one), fit, rng, H != null ? H.era : -1, upToSize);
+            if (go != null) go.name = cat + "_" + (storeN++);
+            return go;
+        }
+        bool Store(string cat, Vector3 fit, float x = 0f, float y = 0f, float z = 0f, float yaw = 0f) => StoreGo(cat, fit, x, y, z, yaw) != null;
+        /// <summary>A valuable you can see and nick (laptop, console, guitar): placed, with a "nick" spot on it worth about value.</summary>
+        void Valuable(string cat, string what, float value, Vector3 fit, float x, float y, float z, float yaw = 0f)
+        {
+            var go = StoreGo(cat, fit, x, y, z, yaw); if (go == null || curRoom == null) return;
+            Vector3 at = furn.M.MultiplyPoint3x4(new Vector3(x, 0f, z)); at.y = Y[curRoom.lv];
+            home.spots.Add(new Home.SpotRec { kind = "nick", label = "Nick the " + what, tag = "nick:" + what + ":" + value.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + go.name, pos = at, yaw = 0f, room = curRoom.idx, lv = curRoom.lv, hidden = false });
+        }
+
         void Scatter(Room r, float w, float dep, float h, System.Action<float> draw, int tries = 14)
         {
             var inn = Inner(r);
@@ -153,7 +172,7 @@ namespace ASBO.Slice
                 var fp = new Rect(u - w / 2, d - dep / 2, w, dep);
                 if (!Ok(r, fp, h, 'x', 0.02f)) continue;
                 r.taken.Add(fp);
-                furn.Push(P(u, Y[r.lv], d), yaw); draw(yaw); furn.Pop();
+                curRoom = r; furn.Push(P(u, Y[r.lv], d), yaw); draw(yaw); furn.Pop(); curRoom = null;
                 return;
             }
         }
@@ -170,6 +189,7 @@ namespace ASBO.Slice
         // ------------------------------------------------------------------ furniture
         void Sofa(float w, Material m, bool corner = false)
         {
+            if (w >= 1.3f ? Store("sofa", new Vector3(w, 1.05f, 0.98f)) : Store("armchair", new Vector3(w, 1.15f, 0.98f))) return;
             var cush = Fab(Shade(H.sofa, 1.08f)); var leg = H.era >= 3 ? black : wood2;
             System.Func<string, Material> mm = sl => sl == "fabric" ? m : sl == "cushion" ? cush : sl == "leg" ? leg : Common(sl);
             if (Fixtures.Has("sofa_base"))
@@ -199,19 +219,22 @@ namespace ASBO.Slice
                 B(H.era >= 3 ? wood2 : wood, 0, 0f, 0f, w, 0.45f, 0.42f);
                 float tw = Mathf.Min(1.1f, w - 0.1f);
                 if (!Fx("tv_flat", Common, 0, 0.45f, 0.02f, tw / 1.1f, tw / 1.1f, 1f)) { B(black, 0, 0.55f, 0.02f, tw, 0.62f, 0.05f); B(ScreenM, 0, 0.57f, 0.05f, tw - 0.06f, 0.56f, 0.012f); }
-                if (H.gamer) B(black, w * 0.3f, 0.2f, 0.2f, 0.28f, 0.06f, 0.22f);
+                if (H.gamer && StoreKit.Has("console")) Valuable("console", "games console", 90f, new Vector3(0.34f, 0.32f, 0.3f), w * 0.3f, 0.45f, 0.02f);
+                else if (H.gamer) B(black, w * 0.3f, 0.2f, 0.2f, 0.28f, 0.06f, 0.22f);
             }
         }
         void CoffeeTable()
         {
+            if (Store("coffee_table", new Vector3(1.05f, 0.55f, 0.6f))) return;
             var top = H.era >= 3 ? FlatM(new Color(0.5f, 0.6f, 0.62f, 1f), 0.9f, 0f) : wood;
             B(top, 0, 0.38f, 0, 1.0f, 0.04f, 0.5f);
             foreach (float x in new[] { -0.45f, 0.45f }) foreach (float z in new[] { -0.2f, 0.2f }) B(black, x, 0f, z, 0.04f, 0.38f, 0.04f);
             if (H.era <= 1) B(wood, 0, 0.1f, 0, 0.9f, 0.02f, 0.42f);
         }
-        void Sideboard(float w) { B(wood, 0, 0.05f, 0, w, 0.8f, 0.44f); B(black, 0, 0f, 0, w - 0.1f, 0.05f, 0.38f); for (int i = 0; i < 3; i++) { float x = -w / 3 + i * w / 3; B(Shade(wood.color, 0.8f).Mat(), x, 0.12f, 0.221f, w / 3 - 0.05f, 0.62f, 0.012f); B(CotMats.brass, x + 0.1f, 0.5f, 0.23f, 0.03f, 0.03f, 0.02f); } B(wood, 0, 0.85f, 0, w + 0.04f, 0.03f, 0.47f); }
+        void Sideboard(float w) { if (Store("sideboard", new Vector3(w, 1.0f, 0.5f))) return; B(wood, 0, 0.05f, 0, w, 0.8f, 0.44f); B(black, 0, 0f, 0, w - 0.1f, 0.05f, 0.38f); for (int i = 0; i < 3; i++) { float x = -w / 3 + i * w / 3; B(Shade(wood.color, 0.8f).Mat(), x, 0.12f, 0.221f, w / 3 - 0.05f, 0.62f, 0.012f); B(CotMats.brass, x + 0.1f, 0.5f, 0.23f, 0.03f, 0.03f, 0.02f); } B(wood, 0, 0.85f, 0, w + 0.04f, 0.03f, 0.47f); }
         void Bookcase(float w, float hgt = 1.8f)
         {
+            if (Store("display_cabinet", new Vector3(w, hgt + 0.15f, 0.45f))) return;
             B(wood, -w / 2 + 0.01f, 0f, 0f, 0.02f, hgt, 0.3f); B(wood, w / 2 - 0.01f, 0f, 0f, 0.02f, hgt, 0.3f); B(wood, 0, 0f, -0.14f, w, hgt, 0.02f);
             for (float y = 0.05f; y < hgt; y += 0.35f) { B(wood, 0, y, 0, w - 0.02f, 0.025f, 0.3f); if (y < hgt - 0.3f) B(CotMats.books, 0, y + 0.025f, 0.0f, w - 0.1f, 0.28f, 0.22f); }
             B(wood, 0, hgt - 0.02f, 0, w, 0.025f, 0.3f);
@@ -227,11 +250,13 @@ namespace ASBO.Slice
         }
         void DiningTable(float w, float d, int chairs, float h = 0.76f)
         {
+            if (Store("dining_table", new Vector3(w, h + 0.12f, d))) return;
             var top = H.era >= 2 ? FlatM(new Color(0.85f, 0.85f, 0.83f), 0.6f, 0f) : wood;
             B(top, 0, h - 0.04f, 0, w, 0.04f, d); foreach (float x in new[] { -w / 2 + 0.06f, w / 2 - 0.06f }) foreach (float z in new[] { -d / 2 + 0.06f, d / 2 - 0.06f }) B(wood, x, 0f, z, 0.05f, h - 0.04f, 0.05f);
         }
         void Chair(float yawOff = 0f)
         {
+            if (Store("dining_chair", new Vector3(0.52f, 1.15f, 0.58f))) return;
             var seat = H.era <= 1 ? Fab(H.curtain) : Fab(Shade(H.sofa, 0.9f));
             if (Fx("chair", sl => sl == "cushion" ? seat : Common(sl))) return;
             B(wood, 0, 0.42f, 0, 0.42f, 0.04f, 0.42f); B(wood, 0, 0.46f, -0.19f, 0.42f, 0.4f, 0.03f);
@@ -243,6 +268,11 @@ namespace ASBO.Slice
         void FireplaceOld() { B(wood, 0, 0f, 0, 1.2f, 1.0f, 0.2f); B(black, 0, 0.1f, 0.05f, 0.55f, 0.55f, 0.1f); B(CotMats.brass, 0, 0.1f, 0.09f, 0.5f, 0.05f, 0.04f); B(wood, 0, 1.0f, 0.02f, 1.35f, 0.05f, 0.28f); B(Flat(new Color(0.9f, 0.5f, 0.2f)), 0, 0.2f, 0.1f, 0.4f, 0.3f, 0.02f); }
         void Rug(Room r, float cu, float cd, float w, float d, Material m)
         {
+            if (StoreKit.Has("rug"))
+            {
+                furn.Push(P(cu, Y[r.lv] + 0.003f, cd), 0f); var g = StoreGo("rug", new Vector3(w, 0.06f, d), 0, 0, 0, 0f, true); furn.Pop();
+                if (g != null) return;
+            }
             // flat rugs lie under the furniture: no footprint, drawn first
             Bx(furn, m, cu - w / 2, cu + w / 2, Y[r.lv], Y[r.lv] + 0.012f, cd - d / 2, cd + d / 2);
         }
@@ -273,14 +303,21 @@ namespace ASBO.Slice
         }
         void Wardrobe(float w, bool mirror)
         {
+            if (Store("wardrobe", new Vector3(w, 2.15f, 0.62f))) return;
             B(wood, 0, 0f, 0, w, 1.95f, 0.58f); B(Shade(wood.color, 0.82f).Mat(), -w / 4, 0.05f, 0.295f, w / 2 - 0.03f, 1.8f, 0.012f); B(Shade(wood.color, 0.82f).Mat(), w / 4, 0.05f, 0.295f, w / 2 - 0.03f, 1.8f, 0.012f);
             if (mirror) B(FlatM(new Color(0.75f, 0.8f, 0.82f), 0.95f, 0.6f), w / 4, 0.2f, 0.302f, w / 2 - 0.12f, 1.5f, 0.006f);
             B(CotMats.brass, -0.03f, 0.95f, 0.31f, 0.02f, 0.14f, 0.02f); B(CotMats.brass, 0.03f, 0.95f, 0.31f, 0.02f, 0.14f, 0.02f);
         }
-        void Drawers(float w, float h = 0.85f) { B(wood, 0, 0f, 0, w, h, 0.46f); for (int i = 0; i < 4; i++) { B(Shade(wood.color, 0.85f).Mat(), 0, 0.06f + i * (h - 0.1f) / 4, 0.235f, w - 0.06f, (h - 0.14f) / 4 - 0.01f, 0.01f); B(CotMats.brass, 0, 0.06f + i * (h - 0.1f) / 4 + 0.08f, 0.25f, 0.1f, 0.02f, 0.02f); } }
-        void Bedside() { B(wood, 0, 0f, 0, 0.42f, 0.52f, 0.38f); B(Shade(wood.color, 0.85f).Mat(), 0, 0.28f, 0.19f, 0.36f, 0.18f, 0.01f); if (Fx("lamp_table", Common, 0.08f, 0.52f, -0.05f)) return; Cy(black, 0.08f, 0.52f, -0.05f, 0.05f, 0.02f); Cy(black, 0.08f, 0.54f, -0.05f, 0.012f, 0.18f, 6); furn.Cyl(Fab(new Color(0.9f, 0.85f, 0.7f)), new Vector3(0.08f, 0.68f, -0.05f), 0.1f, 0.14f, 10, false, 0.07f); }
+        void Drawers(float w, float h = 0.85f) { if (Store("drawers", new Vector3(w, h + 0.35f, 0.5f))) return; B(wood, 0, 0f, 0, w, h, 0.46f); for (int i = 0; i < 4; i++) { B(Shade(wood.color, 0.85f).Mat(), 0, 0.06f + i * (h - 0.1f) / 4, 0.235f, w - 0.06f, (h - 0.14f) / 4 - 0.01f, 0.01f); B(CotMats.brass, 0, 0.06f + i * (h - 0.1f) / 4 + 0.08f, 0.25f, 0.1f, 0.02f, 0.02f); } }
+        void Bedside() { if (Store("bedside", new Vector3(0.46f, 0.66f, 0.42f))) { Fx("lamp_table", Common, 0.08f, 0.6f, -0.05f); if (Chance(0.25)) Valuable("laptop", "laptop", 120f, new Vector3(0.34f, 0.25f, 0.3f), -0.06f, 0.6f, 0.02f, R(-20f, 20f)); return; } B(wood, 0, 0f, 0, 0.42f, 0.52f, 0.38f); B(Shade(wood.color, 0.85f).Mat(), 0, 0.28f, 0.19f, 0.36f, 0.18f, 0.01f); if (Fx("lamp_table", Common, 0.08f, 0.52f, -0.05f)) return; Cy(black, 0.08f, 0.52f, -0.05f, 0.05f, 0.02f); Cy(black, 0.08f, 0.54f, -0.05f, 0.012f, 0.18f, 6); furn.Cyl(Fab(new Color(0.9f, 0.85f, 0.7f)), new Vector3(0.08f, 0.68f, -0.05f), 0.1f, 0.14f, 10, false, 0.07f); }
         void Desk(bool pc)
         {
+            if (Store("desk", new Vector3(1.25f, 0.85f, 0.66f)))
+            {
+                float top = 0.76f;
+                if (pc) Fx("monitor", Common, -0.15f, top, -0.18f); else Valuable("laptop", "laptop", 150f, new Vector3(0.36f, 0.26f, 0.3f), -0.2f, top, 0.0f, R(-15f, 15f));
+                return;
+            }
             B(wood, 0, 0.7f, 0, 1.2f, 0.04f, 0.6f); B(wood, -0.55f, 0f, 0, 0.04f, 0.7f, 0.55f); B(wood, 0.55f, 0f, 0, 0.04f, 0.7f, 0.55f);
             if (pc) { B(black, -0.15f, 0.74f, -0.2f, 0.58f, 0.36f, 0.03f); B(FlatM(new Color(0.1f, 0.12f, 0.2f), 0.9f, 0f), -0.15f, 0.76f, -0.18f, 0.54f, 0.32f, 0.01f); B(black, 0.35f, 0.74f, -0.1f, 0.2f, 0.42f, 0.4f); B(Flat(new Color(0.9f, 0.1f, 0.5f)), 0.35f, 0.74f, 0.1f, 0.19f, 0.01f, 0.01f); B(black, -0.15f, 0.74f, 0.1f, 0.42f, 0.015f, 0.14f); }
             else { B(Flat(new Color(0.9f, 0.9f, 0.9f)), -0.3f, 0.74f, 0f, 0.3f, 0.02f, 0.4f); B(Flat(new Color(0.2f, 0.3f, 0.6f)), 0.3f, 0.74f, 0.05f, 0.2f, 0.12f, 0.28f); }
@@ -308,16 +345,18 @@ namespace ASBO.Slice
                 B(door, x, 0.12f, 0.285f, dw - 0.01f, 0.72f, 0.018f); B(Shade(wood.color, 0.78f).Mat(), x, 0.2f, 0.29f, dw - 0.13f, 0.56f, 0.018f);
                 B(Chrome, x + (i % 2 == 0 ? dw / 2 - 0.07f : -dw / 2 + 0.07f), 0.58f, 0.3f, 0.015f, 0.16f, 0.025f);
             }
+            if (sink && Chance(0.6)) Store("dish_rack", new Vector3(0.45f, 0.45f, 0.36f), w / 2 - 0.25f, 0.91f, -0.05f, 90f);
             if (sink) { B(Chrome, 0, 0.9f, 0.02f, 0.5f, 0.012f, 0.4f); B(FlatM(new Color(0.55f, 0.56f, 0.58f), 0.8f, 1f), 0, 0.78f, 0.02f, 0.44f, 0.12f, 0.34f); furn.Cyl(Chrome, new Vector3(0, 0.91f, -0.22f), 0.02f, 0.26f, 10); B(Chrome, 0, 1.15f, -0.2f, 0.024f, 0.024f, 0.2f); }
             else if (Chance(0.35)) Fx("kettle", sl => Gloss(H.era >= 3 ? new Color(0.85f, 0.85f, 0.86f) : new Color(0.92f, 0.92f, 0.9f)), R(-w / 2 + 0.15f, w / 2 - 0.15f), 0.91f, -0.08f);
             else if (Chance(0.3) && w >= 0.55f) Fx("microwave", Common, 0, 0.91f, -0.08f);
         }
         void WallUnit(float w) { B(wood, 0, 1.45f, 0.12f, w, 0.7f, 0.3f); B(Shade(wood.color, 0.82f).Mat(), 0, 1.47f, 0.272f, w - 0.04f, 0.66f, 0.01f); }
-        void Workbench() { B(wood, 0, 0.82f, 0, 1.6f, 0.05f, 0.6f); B(wood, -0.7f, 0f, 0, 0.06f, 0.82f, 0.55f); B(wood, 0.7f, 0f, 0, 0.06f, 0.82f, 0.55f); B(wood, 0, 0.3f, 0, 1.4f, 0.03f, 0.5f); B(metal, -0.5f, 0.87f, 0.1f, 0.14f, 0.12f, 0.12f); B(Flat(new Color(0.75f, 0.2f, 0.1f)), 0.3f, 0.87f, 0f, 0.3f, 0.06f, 0.1f); }
+        void Workbench() { if (Store("workbench", new Vector3(1.7f, 1.0f, 0.75f))) return; B(wood, 0, 0.82f, 0, 1.6f, 0.05f, 0.6f); B(wood, -0.7f, 0f, 0, 0.06f, 0.82f, 0.55f); B(wood, 0.7f, 0f, 0, 0.06f, 0.82f, 0.55f); B(wood, 0, 0.3f, 0, 1.4f, 0.03f, 0.5f); B(metal, -0.5f, 0.87f, 0.1f, 0.14f, 0.12f, 0.12f); B(Flat(new Color(0.75f, 0.2f, 0.1f)), 0.3f, 0.87f, 0f, 0.3f, 0.06f, 0.1f); }
         void Freezer() { B(Flat(new Color(0.92f, 0.92f, 0.94f), 0.6f), 0, 0f, 0, 0.65f, 0.9f, 0.62f); B(CotMats.pewter, 0.25f, 0.55f, 0.32f, 0.02f, 0.2f, 0.02f); }
         void Bike() { var tyre = FlatM(new Color(0.05f, 0.05f, 0.05f), 0.3f, 0f); furn.CylX(tyre, new Vector3(0, 0.3f, 0.5f), 0.3f, 0.04f, 14); furn.CylX(tyre, new Vector3(0, 0.3f, -0.5f), 0.3f, 0.04f, 14); B(Flat(new Color(0.15f, 0.25f, 0.55f)), 0, 0.3f, 0, 0.04f, 0.04f, 1.0f); B(Flat(new Color(0.15f, 0.25f, 0.55f)), 0, 0.3f, 0.2f, 0.04f, 0.45f, 0.04f); B(black, 0, 0.78f, -0.3f, 0.2f, 0.04f, 0.1f); B(black, 0, 0.75f, 0.5f, 0.45f, 0.03f, 0.03f); }
         void Pile(Color c, float s) { B(Flat(c, 0.1f), 0, 0, 0, s, s * 0.35f, s * 0.8f); B(Flat(Shade(c, 1.15f), 0.1f), 0.03f, s * 0.3f, 0.02f, s * 0.7f, s * 0.2f, s * 0.6f); }
         void Bag(Color c) { if (Fx("binbag", sl => Gloss(c))) return; furn.Sphere(Flat(c, 0.6f), new Vector3(0, 0.22f, 0), new Vector3(0.22f, 0.24f, 0.2f), 8, 5); B(Flat(c, 0.6f), 0, 0.42f, 0, 0.05f, 0.1f, 0.05f); }
+        void Guitar() { Valuable("guitar", "guitar", 60f, new Vector3(0.4f, 1.05f, 0.2f), 0, 0, 0); }
         void Trainers() { Fx("trainers", sl => sl == "sole" ? Flat(new Color(0.15f, 0.15f, 0.16f), 0.3f) : Flat(Color.HSVToRGB(R(0f, 1f), R(0f, 0.3f), R(0.6f, 0.95f)), 0.3f)); }
         void Magazines() { Fx("magazines", sl => Flat(new Color(R(0.6f, 0.95f), R(0.6f, 0.9f), R(0.5f, 0.85f)), 0.3f)); }
         void Pizza() { B(Flat(new Color(0.8f, 0.65f, 0.45f), 0.1f), 0, 0, 0, 0.36f, 0.03f, 0.36f); B(Flat(new Color(0.75f, 0.6f, 0.4f), 0.1f), 0.03f, 0.03f, 0.02f, 0.36f, 0.02f, 0.34f); }

@@ -115,6 +115,12 @@ namespace ASBO.Slice
             b.Box(E.black, V(-200.5f, 0.8f, -12.4f), V(-200.1f, 0.9f, -12.2f));
             // lockers and a bench
             b.Lockers(V(-195.8f, 0.06f, -15.9f), 0f, 13); b.Box(E.fence, V(-195.5f, 0.45f, -12.4f), V(-190.5f, 0.5f, -12f), true);
+            // kit: the gun cabinet, riot shields against the wall, an extinguisher by the door, the doughnuts on the response office desk
+            var prng = new System.Random(314);
+            b.Store("gun_locker", V(-190.6f, 0.06f, -14.5f), -90f, new Vector3(2.1f, 2.45f, 0.4f), true, prng);
+            for (int i = 0; i < 3; i++) b.Store("riot_shield", V(-193.2f + i * 0.35f, 0.06f, -15.75f), 0f, new Vector3(0.7f, 1.2f, 0.2f), false, prng);
+            b.Store("extinguisher", V(-215.6f, 0.06f, -15.8f), 0f, new Vector3(0.4f, 0.75f, 0.25f), true, prng);
+            b.Store("donuts", V(-213.3f, 0.82f, -4.2f), 20f, new Vector3(0.32f, 0.3f, 0.3f), false, prng);
             // response office: desks with computers, a map and a whiteboard
             for (int i = 0; i < 4; i++) b.Desk(V(-213f + i * 4.5f, 0.06f, -4.2f), 0f);
             b.Poster(V(-206f, 1.7f, -2.32f), Vector3.back, 2.4f, 1.2f, E.white); b.Poster(V(-200f, 1.7f, -2.32f), Vector3.back, 1.8f, 1.2f, TownMats.notice);
@@ -174,6 +180,7 @@ namespace ASBO.Slice
             b.Solid(V(228.3f, 0f, -12f), V(229.25f, 2.1f, 2.4f));
             for (int i = 0; i < 3; i++) { var c = V(249.5f, 1.2f, -10f + i * 2.2f); b.Box(door, c - V(0.15f, 0.6f, 0.6f), c + V(0.15f, 0.6f, 0.6f)); }
             b.Box(TownMats.steel, V(244f, 0.05f, 2.8f), V(249.6f, 0.95f, 3.7f), true);
+            { var frng = new System.Random(999); for (int i = 0; i < 3; i++) b.Store("extinguisher", V(249.7f, 0.05f, -12.6f + i * 5.5f), -90f, new Vector3(0.4f, 0.75f, 0.25f), true, frng); }
             b.Box(TownMats.steel, V(247.9f, 0.05f, 1.1f), V(248.02f, BH, 1.22f), true); // the pole
             b.Box(E.black, V(247.4f, BH - 0.27f, 0.6f), V(248.5f, BH - 0.25f, 1.7f));
             b.Part(V(250f, 0, -14f), V(250f, 0, 2f), 0.05f, FH - 0.3f, paint, (12f, 1.2f));

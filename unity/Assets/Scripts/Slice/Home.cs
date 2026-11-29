@@ -143,6 +143,16 @@ namespace ASBO.Slice
                 case "sit": { float yaw = transform.eulerAngles.y + s.yaw; pc.SitOn(w + Vector3.up * Mathf.Max(0f, s.h - 0.46f) + Quaternion.Euler(0, yaw, 0) * new Vector3(0f, 0f, -0.08f), yaw); break; }
                 case "lie": pw.Say("You sit on the edge of the bed. It creaks."); { float yaw = transform.eulerAngles.y + s.yaw; pc.SitOn(w + Vector3.up * 0.05f + Quaternion.Euler(0, yaw, 0) * new Vector3(0f, 0f, 0.2f), yaw); } break;
                 case "tv": ToggleTv(i, w, pw); break;
+                case "nick":
+                    {
+                        // a bought-in valuable you can see (laptop, console, guitar): it goes in your pocket and off the table
+                        if (done != null && done[i]) { pw.Say("Already had that."); break; }
+                        string[] p = s.tag.Split(':'); string what = p.Length > 1 ? p[1] : "it"; float val = p.Length > 2 && float.TryParse(p[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 40f;
+                        var sf = transform.Find("StoreFurniture"); if (sf != null && p.Length > 3) { var item = sf.Find(p[3]); if (item != null) item.gameObject.SetActive(false); }
+                        Pockets.Take(new Household.Loot(what, Mathf.Round(val * (0.7f + Random.value * 0.6f))), pw, false);
+                        if (done != null) done[i] = true; Disturb(w, 0.3f);
+                        break;
+                    }
                 case "tap": pw.Say(s.tag == "bath" ? "You run a bath, then think better of it." : s.tag == "kettle" ? "The kettle's still warm. Somebody's been in." : "You rinse your hands. The water's freezing."); break;
                 case "fridge": pw.Say(H != null && H.wealth > 0.5f ? "Posh cheese, olives and a bottle of fizz. Not your fridge." : H != null && H.tidy < 0.3f ? "Something green. Something furry. Half a lemon." : "A pint of milk, margarine and some leftovers in foil."); break;
                 case "light": ToggleLight(i, w); break;
@@ -304,6 +314,7 @@ namespace ASBO.Slice
                 else if (!linked && t.name == "Deco") list.Add(t.gameObject);
                 else if (!linked && t.name == "Trim") midList.Add(t.gameObject);
             }
+            var sf = transform.Find("StoreFurniture"); if (sf != null) list.Add(sf.gameObject);
             if (list.Count > 0) nearGos = list.ToArray();
             if (midList.Count > 0) interiorGos = midList.ToArray();
             if (zoneRects.Count == 0) return;

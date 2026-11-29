@@ -80,7 +80,9 @@ namespace ASBO.EditorTools
                 foreach (var r in t.GetComponentsInChildren<MeshRenderer>(true))
                 {
                     bool moves = r.GetComponentInParent<Transform>() != null && r.transform.parent != null && r.transform.parent.name == "CraneTop" || r.name.StartsWith("Live") || r.GetComponentInParent<ASBO.Slice.PropDoor>(true) != null || (r.transform.parent != null && r.transform.parent.name.StartsWith("Garage door")); // doors swing // "Live": lit at runtime (traffic lights)
-                    GameObjectUtility.SetStaticEditorFlags(r.gameObject, moves ? 0 : StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
+                    bool bought = false; for (var q = r.transform; q != null; q = q.parent) if (q.name == "StoreFurniture") { bought = true; break; }
+                    // bought-in furniture shares its meshes between houses: batching would copy them into every building (the download size)
+                    GameObjectUtility.SetStaticEditorFlags(r.gameObject, moves ? 0 : bought ? StaticEditorFlags.OccludeeStatic : StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
                     r.receiveGI = ReceiveGI.LightProbes; r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.BlendProbes;
                 }
             if (terrain != null) Trees(terrain);

@@ -180,6 +180,13 @@ namespace ASBO.Slice
             switch (th)
             {
                 case Theme.Mechanic:
+                    {
+                        // bought-in kit where the pack's in the build: a pillar drill, a tool locker, a wall shelf of bits
+                        GameObject SK(string cat, Vector3 at, float yaw, Vector3 fit) => StoreKit.Place(StoreKit.Holder(g), cat, Matrix4x4.TRS(at, Quaternion.Euler(0f, yaw, 0f), Vector3.one), fit, rng);
+                        // along the side walls near the door, clear of the bench across the back, the tyres and the engine
+                        if (SK("drill_press", new Vector3(x0 + 0.4f, 0.03f, 1.0f), 90f, new Vector3(0.6f, 1.8f, 0.6f)) != null) C(new Vector3(x0 + 0.08f, 0f, 0.7f), new Vector3(x0 + 0.72f, 1.8f, 1.3f));
+                        if (SK("tool_locker", new Vector3(x1 - 0.3f, 0.03f, 1.1f), -90f, new Vector3(1.0f, 1.9f, 0.5f)) != null) { C(new Vector3(x1 - 0.55f, 0f, 0.6f), new Vector3(x1 - 0.05f, 1.9f, 1.6f)); Spot("locker", "Go through the tool locker", new Vector3(x1 - 0.95f, 0f, 1.1f)); }
+                    }
                     Bench(z1); k.Box(red, new Vector3(cx - 0.35f, 0.9f, z1 - 0.45f), new Vector3(cx + 0.2f, 1.18f, z1 - 0.15f));
                     k.Box(dark, new Vector3(x0 + 0.1f, 1.3f, z1 - 0.05f), new Vector3(x1 - 0.1f, 2.0f, z1)); // pegboard
                     Tyres(new Vector3(x0 + 0.45f, 0.03f, z1 - 1.4f), 4); k.Cyl(blue, new Vector3(x1 - 0.4f, 0.03f, z1 - 1.3f), 0.29f, 0.88f, 12);

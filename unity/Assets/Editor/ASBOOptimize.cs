@@ -51,6 +51,8 @@ namespace ASBO.EditorTools
             foreach (var r in rs)
             {
                 var f = GameObjectUtility.GetStaticEditorFlags(r.gameObject);
+                bool bought = false; for (var q = r.transform; q != null; q = q.parent) if (q.name == "StoreFurniture") { bought = true; break; }
+                if (bought) continue; // shared meshes: batching would copy them into every building
                 if (f != 0 && (f & StaticEditorFlags.BatchingStatic) == 0) { GameObjectUtility.SetStaticEditorFlags(r.gameObject, f | StaticEditorFlags.BatchingStatic); lodded++; }
             }
             AssetDatabase.SaveAssets();

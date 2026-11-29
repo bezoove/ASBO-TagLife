@@ -224,6 +224,7 @@ namespace ASBO.Slice
                 else if (x < 0.75f && H.smoker && living) Scatter(r, 0.2f, 0.2f, 0.05f, yw => Ashtray());
                 else if (x < 0.88f) Scatter(r, 0.5f, 0.4f, 0.4f, yw => Bag(Chance(0.5) ? new Color(0.08f, 0.08f, 0.1f) : new Color(0.7f, 0.65f, 0.4f)));
                 else if (x < 0.93f) Scatter(r, 0.35f, 0.35f, 0.12f, yw => { if (Chance(0.5)) Trainers(); else Magazines(); });
+                else if (x < 0.96f && r.type == "bed" && StoreKit.Has("guitar")) Scatter(r, 0.45f, 0.3f, 1.05f, yw => Guitar());
                 else Scatter(r, 0.55f, 0.45f, 0.4f, yw => { if (!Fx("cardbox", sl => Flat(new Color(0.65f, 0.5f, 0.33f), 0.15f))) Pile(new Color(0.55f, 0.5f, 0.4f), 0.4f); });
             }
             if (H.pets && living && Chance(0.8)) Put(r, 0.9f, 0.9f, 0.14f, "FBLR", DogBed, null, null, null, false, 0.02f, true, false);

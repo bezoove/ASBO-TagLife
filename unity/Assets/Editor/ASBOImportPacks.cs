@@ -56,6 +56,9 @@ namespace ASBO.EditorTools
 
         static bool Excluded(string p) => p.StartsWith("ProjectSettings/") || p.StartsWith("Packages/") || p == "ProjectSettings" || p == "Packages";
 
+        /// <summary>Several at once: keywords separated by '|' (spaces as '_' through the job runner).</summary>
+        public static void ImportMany(string keys) { foreach (var k in keys.Split('|')) if (k.Trim().Length > 0) Import(k.Replace('_', ' ').Trim()); }
+
         /// <summary>Import every cached package whose file name contains the keyword (case-insensitive).</summary>
         public static void Import(string keyword)
         {
