@@ -18,7 +18,7 @@ namespace ASBO.Slice
 
         static Material FlatM(Color c, float smooth, float metal)
         {
-            string key = "fm|" + c.ToString() + smooth + metal; if (mats.TryGetValue(key, out var m)) return m;
+            string key = "fm|" + c.ToString() + smooth + metal; if (mats.TryGetValue(key, out var m) && m != null) return m; // (a rebuild can destroy cached materials)
             m = Gfx.Mat(c, null, smooth, metal); MeshKit.Tile[m] = 1f; mats[key] = m; return m;
         }
         Material Fab(Color c) => Surf("fabric_wool", 0.6f, c, 0.1f);

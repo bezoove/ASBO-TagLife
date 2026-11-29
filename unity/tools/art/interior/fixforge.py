@@ -124,6 +124,10 @@ def hollow_top(o, inset, depth, slot=None):
 
 # ---------------------------------------------------------------------------------------------------------- export
 PREVIEW = os.environ.get('FIX_PREVIEW')
+# triangle budgets: these get baked into every house in the scene, so they're kept lean (phones, and the download size)
+BUDGET = {'basin': 500, 'bath': 500, 'sofa_arm': 260, 'sofa_base': 220, 'sofa_seat': 200, 'sofa_back': 200, 'throw_cushion': 160,
+          'pillow': 160, 'bed_duvet': 500, 'office_chair': 700, 'tv_crt': 600, 'cooker': 700, 'radiator': 500, 'chair': 400, 'plant': 300,
+          'drinks_fridge': 1200, 'cafe_table': 300, 'hanger_top': 160, 'trainers': 240, 'laundry_basket': 200, 'chiller': 700, 'fire_kit': 900, 'hospital_bed': 900, 'shower': 400, 'washer': 450, 'stool': 200, 'lamp_standard': 200, 'lamp_table': 200, 'sofa_feet': 60, 'bed_base': 200, 'bed_mattress': 160, 'fridge': 300}
 COL = {'ceramic': (0.95, 0.95, 0.93), 'chrome': (0.75, 0.77, 0.8), 'seat': (0.98, 0.98, 0.98), 'panel': (0.92, 0.92, 0.92), 'glass': (0.6, 0.75, 0.8),
        'fabric': (0.35, 0.4, 0.55), 'cushion': (0.45, 0.5, 0.65), 'leg': (0.2, 0.15, 0.1), 'frame': (0.45, 0.32, 0.2), 'sheet': (0.95, 0.95, 0.95),
        'duvet': (0.55, 0.65, 0.8), 'pillow': (0.97, 0.97, 0.95), 'plastic': (0.12, 0.12, 0.13), 'screen': (0.03, 0.04, 0.05), 'white': (0.93, 0.93, 0.95),
@@ -152,6 +156,15 @@ def preview(name):
 
 def export(name, tri_budget=None):
     """Join everything, apply modifiers, triangulate, group by slot, write <name>.bytes."""
+    budget = tri_budget or BUDGET.get(name)
+    if budget:
+        dg0 = bpy.context.evaluated_depsgraph_get(); tot = 0
+        for o in bpy.data.objects:
+            if o.type == 'MESH': me = o.evaluated_get(dg0).to_mesh(); tot += sum(len(p.vertices) - 2 for p in me.polygons); o.evaluated_get(dg0).to_mesh_clear()
+        if tot > budget:
+            r = budget / tot
+            for o in bpy.data.objects:
+                if o.type == 'MESH': d = o.modifiers.new('dec', 'DECIMATE'); d.ratio = max(0.08, r)
     if PREVIEW: preview(name)
     dg = bpy.context.evaluated_depsgraph_get()
     slots = {}  # slot -> list of (verts, normals, tris)
@@ -202,15 +215,15 @@ def toilet():
     for z, rx, ry, cy, sq in [(0.0, 0.13, 0.17, 0.02, 1.6), (0.12, 0.12, 0.17, 0.03, 1.5), (0.26, 0.15, 0.22, 0.06, 1.2),
                               (0.36, 0.18, 0.26, 0.08, 1.05), (0.395, 0.185, 0.265, 0.08, 1.0), (0.40, 0.18, 0.26, 0.08, 1.0)]:
         S.append((0.0, cy, z, rx, ry, sq))
-    pan = loft('ceramic', S, seg=32, cap1=True)
+    pan = loft('ceramic', S, seg=18, cap1=True)
     s = pan.modifiers.new('s', 'SUBSURF'); s.levels = 1
     hollow_top(pan, 0.035, 0.16)
     # the back of the pan running into the wall: a block the cistern sits on
     rbox('ceramic', 0.0, -0.17, 0.0, 0.2, 0.16, 0.4, bev=0.05, seg=4)
     # seat ring and lid (lid up against the cistern)
     ring = lathe('seat', [(0.125, 0.0), (0.175, 0.0), (0.185, 0.012), (0.175, 0.024), (0.125, 0.024), (0.12, 0.012), (0.125, 0.0)],
-                 seg=32, cy=0.085, sx=1.0, sy=1.42, z=0.402)
-    lathe('seat', [(0.0, 0.0), (0.18, 0.0), (0.188, 0.01), (0.18, 0.02), (0.0, 0.024)], seg=32, cy=0.08, sx=1.0, sy=1.42, z=0.426)  # lid down
+                 seg=20, cy=0.085, sx=1.0, sy=1.42, z=0.402)
+    lathe('seat', [(0.0, 0.0), (0.18, 0.0), (0.188, 0.01), (0.18, 0.02), (0.0, 0.024)], seg=20, cy=0.08, sx=1.0, sy=1.42, z=0.426)  # lid down
     # cistern: a soft-edged box, lid slightly proud, chrome lever on the left
     rbox('ceramic', 0.0, -0.205, 0.40, 0.4, 0.17, 0.37, bev=0.03, seg=4)
     rbox('ceramic', 0.0, -0.205, 0.765, 0.42, 0.19, 0.03, bev=0.012, seg=3)
@@ -425,22 +438,22 @@ def shop_goods():
     # stock for the shelves, each 1 unit tall at its own proportions; the game scales and colours them ('label')
     rbox('label', 0.0, 0.0, 0.0, 0.7, 0.26, 1.0, bev=0.012, seg=1)                     # cereal / soap powder box
     export('goods_box')
-    lathe('metal', [(0.0, 0.0), (0.42, 0.0), (0.46, 0.03), (0.46, 0.06), (0.0, 0.06)], seg=14)
-    lathe('label', [(0.47, 0.06), (0.47, 0.94), (0.0, 0.94)], seg=14)
-    lathe('metal', [(0.47, 0.94), (0.46, 0.97), (0.42, 1.0), (0.0, 1.0)], seg=14)
+    lathe('metal', [(0.0, 0.0), (0.42, 0.0), (0.46, 0.03), (0.46, 0.06), (0.0, 0.06)], seg=9)
+    lathe('label', [(0.47, 0.06), (0.47, 0.94), (0.0, 0.94)], seg=9)
+    lathe('metal', [(0.47, 0.94), (0.46, 0.97), (0.42, 1.0), (0.0, 1.0)], seg=9)
     export('goods_tin')
-    lathe('label', [(0.0, 0.0), (0.3, 0.0), (0.32, 0.03), (0.32, 0.55), (0.25, 0.7), (0.11, 0.8), (0.1, 0.88)], seg=14)
-    lathe('cap', [(0.1, 0.88), (0.115, 0.88), (0.115, 1.0), (0.0, 1.0)], seg=12)
+    lathe('label', [(0.0, 0.0), (0.3, 0.0), (0.32, 0.03), (0.32, 0.55), (0.25, 0.7), (0.11, 0.8), (0.1, 0.88)], seg=9)
+    lathe('cap', [(0.1, 0.88), (0.115, 0.88), (0.115, 1.0), (0.0, 1.0)], seg=8)
     export('goods_bottle')
-    lathe('glass', [(0.0, 0.0), (0.4, 0.0), (0.44, 0.06), (0.44, 0.7), (0.38, 0.8), (0.38, 0.84)], seg=14)
-    lathe('label', [(0.445, 0.2), (0.445, 0.6)], seg=14)
-    lathe('cap', [(0.4, 0.84), (0.41, 0.84), (0.41, 1.0), (0.0, 1.0)], seg=14)
+    lathe('glass', [(0.0, 0.0), (0.4, 0.0), (0.44, 0.06), (0.44, 0.7), (0.38, 0.8), (0.38, 0.84)], seg=9)
+    lathe('label', [(0.445, 0.2), (0.445, 0.6)], seg=9)
+    lathe('cap', [(0.4, 0.84), (0.41, 0.84), (0.41, 1.0), (0.0, 1.0)], seg=9)
     export('goods_jar')
     p = rbox('label', 0.0, 0.0, 0.0, 0.8, 0.3, 1.0, bev=0.1, seg=2)            # crisps packet: puffy
     export('goods_packet')
     rbox('label', 0.0, 0.0, 0.0, 0.62, 0.36, 0.86, bev=0.08, seg=3)
     tube('label', [(0.0, -0.1, 0.62), (0.0, -0.1, 0.84), (0.0, 0.08, 0.9), (0.0, 0.16, 0.86)], 0.06, seg=8)
-    lathe('cap', [(0.0, 0.86), (0.1, 0.86), (0.1, 1.0), (0.0, 1.0)], seg=12, cy=0.14)
+    lathe('cap', [(0.0, 0.86), (0.1, 0.86), (0.1, 1.0), (0.0, 1.0)], seg=8, cy=0.14)
     export('goods_jug')
 
 
@@ -515,7 +528,7 @@ def services():
     rbox('body', 0.0, 0.0, 0.0, 0.9, 0.8, 1.85, bev=0.02, seg=2)
     rbox('glass', -0.1, 0.402, 0.55, 0.6, 0.004, 1.2, bev=0.0)
     for r in range(5):
-        for c in range(5): rbox('goods', -0.34 + c * 0.12, 0.3, 0.62 + r * 0.23, 0.08, 0.12, 0.12, bev=0.01)
+        for c in range(5): rbox('goods', -0.34 + c * 0.12, 0.3, 0.62 + r * 0.23, 0.08, 0.12, 0.12, bev=0.0)
         rbox('steel', -0.1, 0.25, 0.6 + r * 0.23, 0.6, 0.3, 0.008, bev=0.0)
     rbox('dark', 0.32, 0.402, 1.0, 0.16, 0.006, 0.3, bev=0.01)
     rbox('dark', -0.1, 0.4, 0.12, 0.5, 0.03, 0.2, bev=0.01)

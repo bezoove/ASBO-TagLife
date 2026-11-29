@@ -13,13 +13,13 @@ namespace ASBO.Slice
         public static Material Surf(string name, float tile, Color tint, float smooth = 0.2f)
         {
             string key = name + "|" + tile + "|" + tint.ToString();
-            if (mats.TryGetValue(key, out var m)) return m;
+            if (mats.TryGetValue(key, out var m) && m != null) return m; // (a rebuild can destroy cached materials)
             m = (name != null ? Surfaces.Mat(name, tile, tint) : null) ?? Gfx.Mat(tint, null, smooth);
             MeshKit.Tile[m] = tile; mats[key] = m; return m;
         }
         public static Material Flat(Color c, float smooth = 0.3f)
         {
-            string key = "flat|" + c.ToString() + smooth; if (mats.TryGetValue(key, out var m)) return m;
+            string key = "flat|" + c.ToString() + smooth; if (mats.TryGetValue(key, out var m) && m != null) return m; // (a rebuild can destroy cached materials)
             m = Gfx.Mat(c, null, smooth); MeshKit.Tile[m] = 1f; mats[key] = m; return m;
         }
         /// <summary>A plain colour with its own smoothness and metalness (chrome, gloss, glass), cached.</summary>
