@@ -59,7 +59,7 @@ namespace ASBO.Slice
                         bone = lArm; at = Vector3.Lerp(lArm.position, lHand.position, 0.88f); sc = 1.15f; rot = Quaternion.LookRotation(lHand.position - lArm.position, up);
                         mat = s => s == "strap" ? M(col, 0.4f) : s == "lens" ? M(new Color(0.05f, 0.05f, 0.07f), 0.95f) : M(new Color(0.9f, 0.75f, 0.35f), 0.8f, 1f); break;
                     case "headphones": bone = chest != null ? chest : neck; at = neckFront + up * 0.02f; sc = 1.25f; mat = s => M(s == "fabric" ? new Color(0.08f, 0.08f, 0.08f) : col, 0.5f); break;
-                    case "bumbag": bone = chest != null ? chest : hips; at = (chest != null ? chest.position : hips.position) + fwd * 0.2f + up * -0.09f; rot = root.rotation * Quaternion.Euler(0f, 0f, 24f); mat = s => s == "gold" ? M(new Color(0.8f, 0.8f, 0.8f), 0.8f, 1f) : s == "strap" ? M(new Color(0.08f, 0.08f, 0.08f), 0.3f) : M(col, 0.3f); break;
+                    case "bumbag": bone = chest != null ? chest : hips; at = (chest != null ? chest.position : hips.position) + fwd * 0.18f + up * -0.09f; rot = root.rotation * Quaternion.Euler(0f, 0f, 24f); mat = s => s == "gold" ? M(new Color(0.8f, 0.8f, 0.8f), 0.8f, 1f) : s == "strap" ? M(new Color(0.08f, 0.08f, 0.08f), 0.3f) : M(col, 0.3f); break;
                     case "studs": bone = head; at = ears; sc = hs * 1.05f; mat = s => M(new Color(0.95f, 0.8f, 0.4f), 0.9f, 1f); break;
                     default: continue;
                 }

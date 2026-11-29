@@ -634,9 +634,9 @@ namespace ASBO.Slice
                 var looks = new[]
                 {
                     new CarLook(),
-                    new CarLook { hasPaint = true, paint = CarLook.Paints[12], finish = 3, tint = 2, wheelCol = 1, wheelSize = 2, drop = 3, spoiler = 2, kit = 1, glow = 0 },
+                    new CarLook { plate = "B16 ASB", hasPaint = true, paint = CarLook.Paints[12], finish = 3, tint = 2, wheelCol = 1, wheelSize = 2, drop = 3, spoiler = 2, kit = 1, glow = 0 },
                     new CarLook { hasPaint = true, paint = CarLook.Paints[6], finish = 2, tint = 3, wheelCol = 2, wheelSize = 1, drop = 2, spoiler = 1, kit = 0, glow = 1 },
-                    new CarLook { hasPaint = true, paint = CarLook.Paints[0], finish = 1, tint = 1, wheelCol = 0, wheelSize = 0, drop = 1, spoiler = 0, kit = 1, glow = -1 },
+                    new CarLook { plate = "W3ND B0Y", hasPaint = true, paint = CarLook.Paints[0], finish = 1, tint = 3, wheelCol = 0, wheelSize = 0, drop = 1, spoiler = 0, kit = 1, glow = -1 },
                 };
                 var mats = new System.Collections.Generic.List<string>();
                 foreach (var r in car.Vis.GetComponentsInChildren<MeshRenderer>(true)) foreach (var m in r.sharedMaterials) if (m != null && !mats.Contains(m.name)) mats.Add(m.name);
@@ -649,6 +649,13 @@ namespace ASBO.Slice
                     var c2 = p - f * 4.2f - rt * 2.4f + Vector3.up * 1.2f; DebugCmd.ShotAt(c2.x, c2.y, c2.z, p.x, p.y + 0.5f, p.z, $"gar_{i}_rear");
                 }
                 var o = p + Vector3.forward * 14f + Vector3.up * 5f; DebugCmd.ShotAt(o.x, o.y, o.z, p.x, p.y + 2f, p.z - 3f, "gar_shop");
+                Destroy(car.gameObject); yield return null;
+                DebugCmd.ShotAt(233f, 2.2f, -101.5f, 220f, 1.2f, -120f, "gar_in_booth");
+                DebugCmd.ShotAt(233f, 2.2f, -101.5f, 244f, 1.5f, -120f, "gar_in_lift");
+                DebugCmd.ShotAt(226f, 1.7f, -114f, 236f, 1.2f, -127.5f, "gar_in_back");
+                DebugCmd.ShotAt(239.5f, 1.7f, -101f, 247f, 1.0f, -105f, "gar_in_office");
+                DebugCmd.ShotAt(230f, 1.5f, -108f, 238f, 1.2f, -104f, "gar_in_rims");
+                Destroy(gameObject); yield break;
                 Destroy(car.gameObject); Destroy(gameObject);
             }
         }

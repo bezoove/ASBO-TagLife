@@ -1003,6 +1003,9 @@ namespace ASBO.Slice
         static readonly Dictionary<char, string[]> Glyph = new Dictionary<char, string[]>
         {
             ['0'] = new[] { " ### ", "#   #", "#  ##", "# # #", "##  #", "#   #", " ### " },
+            ['I'] = new[] { " ### ", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ", " ### " },
+            ['Q'] = new[] { " ### ", "#   #", "#   #", "#   #", "# # #", "#  # ", " ## #" },
+            ['Z'] = new[] { "#####", "    #", "   # ", "  #  ", " #   ", "#    ", "#####" },
             ['1'] = new[] { "  #  ", " ##  ", "  #  ", "  #  ", "  #  ", "  #  ", " ### " },
             ['2'] = new[] { " ### ", "#   #", "    #", "   # ", "  #  ", " #   ", "#####" },
             ['3'] = new[] { "#####", "   # ", "  #  ", "   # ", "    #", "#   #", " ### " },
@@ -1059,9 +1062,11 @@ namespace ASBO.Slice
         }
 
         /// <summary>Front (white) and rear (yellow) plates side by side in one texture, for the modelled cars.</summary>
-        internal static Texture2D PlateAtlas(System.Random r)
+        internal static Texture2D PlateAtlas(System.Random r) => PlateAtlasFor(Registration(r));
+        internal static string RandomReg(System.Random r) => Registration(r);
+        /// <summary>The front and rear plates for a given registration (private plates from the garage).</summary>
+        internal static Texture2D PlateAtlasFor(string reg)
         {
-            string reg = Registration(r);
             var f = PlatePx(reg, false); var b = PlatePx(reg, true);
             const int W = 208, H = 48;
             var px = new Color32[W * 2 * H];

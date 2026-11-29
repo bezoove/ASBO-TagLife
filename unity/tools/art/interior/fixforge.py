@@ -655,7 +655,8 @@ def accessories():
     # a bum bag worn across the chest: a soft pouch with a zip line and the strap
     rbox('fabric', 0.0, 0.0, -0.06, 0.24, 0.07, 0.12, bev=0.03, seg=3)
     rbox('gold', 0.0, 0.036, 0.0, 0.2, 0.004, 0.006, bev=0.0)
-    pts = [(-0.12, 0.0, 0.0), (-0.16, -0.06, 0.1), (-0.1, -0.14, 0.25), (0.05, -0.16, 0.33), (0.14, -0.12, 0.3), (0.17, -0.05, 0.15), (0.12, 0.0, 0.0)]
+    # the strap: a band right round the torso from the pouch's ends (the back of it sits inside the body)
+    pts = [(math.sin(math.radians(a)) * 0.19, -0.16 + math.cos(math.radians(a)) * 0.16, 0.0) for a in range(0, 361, 15)]
     tube('strap', pts, 0.008, seg=5)
     export('acc_bumbag')
     # stud earrings (both ears)

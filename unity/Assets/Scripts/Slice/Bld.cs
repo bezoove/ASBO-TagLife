@@ -103,6 +103,8 @@ namespace ASBO.Slice
         {
             coping ??= TownMats.panel;
             outK.Quad(E.felt != null ? E.felt : E.black, new Vector3(r.xMin, y + 0.05f, r.yMin), new Vector3(r.xMax, y + 0.05f, r.yMin), new Vector3(r.xMax, y + 0.05f, r.yMax), new Vector3(r.xMin, y + 0.05f, r.yMax), Vector3.up);
+            // the underside, seen from inside (sheds have no ceiling of their own)
+            inK.Quad(TownMats.panelDark != null ? TownMats.panelDark : coping, new Vector3(r.xMin, y - 0.02f, r.yMax), new Vector3(r.xMax, y - 0.02f, r.yMax), new Vector3(r.xMax, y - 0.02f, r.yMin), new Vector3(r.xMin, y - 0.02f, r.yMin), Vector3.down);
             float t = WallT;
             outK.Box(coping, new Vector3(r.xMin, y, r.yMin), new Vector3(r.xMax, y + parapet, r.yMin + t));
             outK.Box(coping, new Vector3(r.xMin, y, r.yMax - t), new Vector3(r.xMax, y + parapet, r.yMax));

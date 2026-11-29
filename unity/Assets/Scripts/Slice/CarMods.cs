@@ -17,6 +17,7 @@ namespace ASBO.Slice
         public int spoiler;          // 0 none, 1 lip, 2 wing
         public int kit;              // 0 none, 1 skirts and splitter
         public int glow = -1;        // -1 off, else colour index
+        public string plate = "";   // a private plate, or empty for the one it came with
 
         static CarLook cur;
         public static CarLook Current
@@ -46,7 +47,7 @@ namespace ASBO.Slice
             int p = 0;
             if (a.hasPaint != b.hasPaint || a.paint != b.paint || a.finish != b.finish) p += 250 + (b.finish == 3 ? 200 : b.finish == 1 ? 80 : 0);
             if (a.tint != b.tint) p += 90; if (a.wheelCol != b.wheelCol) p += 120; if (a.wheelSize != b.wheelSize) p += 300 * b.wheelSize;
-            if (a.drop != b.drop) p += 150; if (a.spoiler != b.spoiler) p += 140 + 80 * b.spoiler; if (a.kit != b.kit) p += 400; if (a.glow != b.glow) p += 160;
+            if (a.drop != b.drop) p += 150; if (a.spoiler != b.spoiler) p += 140 + 80 * b.spoiler; if (a.kit != b.kit) p += 400; if (a.glow != b.glow) p += 160; if ((a.plate ?? "") != (b.plate ?? "")) p += 250;
             return p;
         }
     }
@@ -60,6 +61,17 @@ namespace ASBO.Slice
         readonly Dictionary<Transform, Vector3> baseScale = new Dictionary<Transform, Vector3>(), wheelPos = new Dictionary<Transform, Vector3>();
         readonly Dictionary<Material, Color> baseCol = new Dictionary<Material, Color>();
         GameObject extras; Material glowM; public CarLook last;
+        readonly Dictionary<Material, Texture> basePlate = new Dictionary<Material, Texture>();
+        static readonly Dictionary<string, Texture2D> plates = new Dictionary<string, Texture2D>();
+        static Texture2D PlateTex(string reg) { if (!plates.TryGetValue(reg, out var t) || t == null) plates[reg] = t = CarBody.PlateAtlasFor(reg); return t; }
+        /// <summary>Plate text tidied: capitals, digits and one space, at most 7 characters.</summary>
+        public static string CleanPlate(string s)
+        {
+            var sb = new System.Text.StringBuilder(); bool sp = false;
+            foreach (char ch0 in (s ?? "").ToUpperInvariant()) { char ch = ch0; if (ch == ' ') { if (!sp && sb.Length > 0) { sb.Append(' '); sp = true; } continue; } if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) sb.Append(ch); }
+            var r = sb.ToString().Trim(); int letters = r.Replace(" ", "").Length; while (letters > 7) { r = r.Substring(0, r.Length - 1).TrimEnd(); letters = r.Replace(" ", "").Length; }
+            return r;
+        }
 
         public static void Apply(PlayerCar car, CarLook l)
         {
@@ -103,13 +115,20 @@ namespace ASBO.Slice
                         if (l.finish == 3) { c.EnableKeyword("_EMISSION"); c.SetColor("_EmissionColor", (l.hasPaint ? l.paint : baseCol[c]) * 0.06f); } else c.SetColor("_EmissionColor", Color.black);
                         var b = r.bounds.size; float vol = b.x * b.y * b.z; if (vol > bodyVol) { bodyVol = vol; body = r; }
                     }
+                    else if (!wheel && orig.name.StartsWith("Plates"))
+                    {
+                        var c = Own(orig); mats[i] = c; changed = true;
+                        if (!basePlate.ContainsKey(c)) basePlate[c] = c.GetTexture("_BaseMap");
+                        var tex = string.IsNullOrEmpty(l.plate) ? basePlate[c] : PlateTex(l.plate);
+                        c.SetTexture("_BaseMap", tex); c.mainTexture = tex;
+                    }
                     else if (!wheel && (IsGlass(orig) || (mats.Length >= 6 && i == 3 && !IsPaint(orig))))
                     {
                         var c = Own(orig); mats[i] = c; changed = true;
-                        var b0 = baseCol[c]; float k = new[] { 0f, 0.35f, 0.65f, 0.9f }[Mathf.Clamp(l.tint, 0, 3)];
-                        c.SetColor("_BaseColor", Color.Lerp(b0, new Color(0.01f, 0.01f, 0.012f, Mathf.Max(b0.a, 0.94f)), k));
+                        var b0 = baseCol[c]; float k = new[] { 0f, 0.55f, 0.82f, 0.97f }[Mathf.Clamp(l.tint, 0, 3)];
+                        c.SetColor("_BaseColor", Color.Lerp(b0, new Color(0.004f, 0.004f, 0.006f, Mathf.Max(b0.a, 0.97f)), k));
                         if (!baseCol.ContainsKey(orig)) baseCol[orig] = new Color(orig.HasProperty("_Smoothness") ? orig.GetFloat("_Smoothness") : 0.9f, 0, 0);
-                        if (c.HasProperty("_Smoothness")) c.SetFloat("_Smoothness", Mathf.Lerp(baseCol[orig].r, 0.6f, k));
+                        if (c.HasProperty("_Smoothness")) c.SetFloat("_Smoothness", Mathf.Lerp(baseCol[orig].r, 0.5f, k)); if (c.HasProperty("_Metallic")) c.SetFloat("_Metallic", Mathf.Lerp(0f, 0.25f, k));
                     }
                     else if (wheel && !IsTyre(orig))
                     {
@@ -221,7 +240,7 @@ namespace ASBO.Slice
             if (bt == null) { bt = new GUIStyle(GUI.skin.button) { fontSize = 34, fontStyle = FontStyle.Bold }; var t = new Texture2D(1, 1); t.SetPixel(0, 0, new Color(0.9f, 0.2f, 0.6f, 0.92f)); t.Apply(); bt.normal.background = t; bt.normal.textColor = Color.white; bt.hover = bt.normal; }
             if (GUI.Button(new Rect(W * 0.5f - 260f, 150f, 520f, 110f), "SPRAY & SLAM: do the motor up", bt)) Go();
         }
-        void LateUpdate() { if (Near == this && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.eKey.wasPressedThisFrame) Go(); }
+        void LateUpdate() { if (Near == this && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.enterKey.wasPressedThisFrame) Go(); } // Enter (E gets you out of the car)
         void Go()
         {
             var car = PlayerCar.I; if (car == null) return;
@@ -236,7 +255,8 @@ namespace ASBO.Slice
     {
         public static GarageEditor I; public static bool Open => I != null;
         PlayerCar car; CarLook was, now; int tab; GUIStyle bt, btOn, lab, head, sw, sl, th; Texture2D panel; float spin;
-        static readonly string[] Tabs = { "Paint", "Wheels", "Stance", "Body", "Glass", "Neon" };
+        static readonly string[] Tabs = { "Paint", "Wheels", "Stance", "Body", "Glass", "Neon", "Plates" };
+        string plateEdit;
 
         public static void Show(PlayerCar car)
         {
@@ -267,6 +287,8 @@ namespace ASBO.Slice
             lab = new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold }; lab.normal.textColor = Color.white; head = new GUIStyle(lab) { fontSize = 40 };
         }
         void Set(System.Action<CarLook> f) { f(now); CarMods.Apply(car, now); }
+        static readonly Dictionary<Color, Texture2D> plain = new Dictionary<Color, Texture2D>();
+        static Texture2D Plain(Color c) { if (!plain.TryGetValue(c, out var t) || t == null) { t = new Texture2D(1, 1); t.SetPixel(0, 0, c); t.Apply(); plain[c] = t; } return t; }
         void Row(string[] names, int cur, System.Action<int> pick, int per = 2)
         {
             for (int i = 0; i < names.Length; i += per)
@@ -291,7 +313,7 @@ namespace ASBO.Slice
             float px = W - 720f, pw = 690f;
             GUI.DrawTexture(new Rect(px - 10, 10, pw + 20, 1060), panel);
             GUI.Label(new Rect(px, 20, pw, 50), "Spray & Slam", head);
-            for (int i = 0; i < Tabs.Length; i++) if (GUI.Button(new Rect(px + (i % 3) * 230f, 80 + (i / 3) * 74f, 224, 66), Tabs[i], i == tab ? btOn : bt)) tab = i;
+            for (int i = 0; i < Tabs.Length; i++) if (GUI.Button(new Rect(px + (i % 4) * 172f, 80 + (i / 4) * 74f, 166, 66), Tabs[i], i == tab ? btOn : bt)) tab = i;
             GUILayout.BeginArea(new Rect(px, 240, pw, 660));
             switch (tab)
             {
@@ -311,6 +333,19 @@ namespace ASBO.Slice
                     GUILayout.Label("Body kit", lab); Row(new[] { "None", "Skirts, splitter, twin pipes" }, now.kit, j => Set(l => l.kit = j));
                     break;
                 case 4: GUILayout.Label("Window tint", lab); Row(CarLook.Tints, now.tint, j => Set(l => l.tint = j)); break;
+                case 6:
+                    GUILayout.Label("Private plate (up to 7 letters and numbers)", lab);
+                    plateEdit ??= now.plate ?? "";
+                    var pf = new GUIStyle(GUI.skin.textField) { fontSize = 44, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter }; pf.normal.textColor = Color.black; pf.focused.textColor = Color.black; pf.normal.background = Plain(new Color(0.98f, 0.82f, 0.1f)); pf.focused.background = pf.normal.background;
+                    var ne = GUILayout.TextField(plateEdit, 9, pf, GUILayout.Height(90)); if (ne != plateEdit) plateEdit = ne;
+                    GUILayout.BeginHorizontal();
+                    if (GUILayout.Button("Put it on", btOn, GUILayout.Height(66))) { var cp = CarMods.CleanPlate(plateEdit); plateEdit = cp; Set(l => l.plate = cp); }
+                    if (GUILayout.Button("Random", bt, GUILayout.Height(66))) { var rp = CarBody.RandomReg(new System.Random()); plateEdit = rp; Set(l => l.plate = rp); }
+                    if (GUILayout.Button("Original", bt, GUILayout.Height(66))) { plateEdit = ""; Set(l => l.plate = ""); }
+                    GUILayout.EndHorizontal();
+                    GUILayout.Label("Ideas", lab);
+                    Row(new[] { "B16 ASB", "N0 TAG", "M4 NDEM", "W3ND B0Y", "R4T 80Y", "C4SH 1" }, -1, j => { var v = CarMods.CleanPlate(new[] { "B16 ASB", "N0 TAG", "M4 NDEM", "W3ND B0Y", "R4T 80Y", "C4SH 1" }[j]); plateEdit = v; Set(l => l.plate = v); }, 3);
+                    break;
                 case 5: GUILayout.Label("Underglow", lab); Row(new[] { "Off" }.Concat(CarLook.GlowNames).ToArray(), now.glow + 1, j => Set(l => l.glow = j - 1)); break;
             }
             GUILayout.EndArea();

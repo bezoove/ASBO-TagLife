@@ -230,24 +230,111 @@ namespace ASBO.Slice
             k.Build("Road", g, true, ShadowCastingMode.Off); kerb.Build("Kerbs", g, true, ShadowCastingMode.Off);
         }
 
-        /// <summary>Inside Spray &amp; Slam: the bay in front of the shutter, a booth of strip lights, tool lockers, a bench, tyres, paint tins.</summary>
+        /// <summary>
+        /// Inside Spray &amp; Slam (x0..x1, z -128..-100, shutter at x1-18..x1-12): an epoxy floor and the drive-in bay, the spray booth
+        /// (white panels, filter ceiling, extraction, strip curtain) down the west side with a car in it, a two-post lift with a car up
+        /// on it to the east, the reception office by the side door, and the back wall of benches, racking, tyres and paint.
+        /// </summary>
         static void SprayAndSlam(Bld u, float x0, float x1, Transform g)
         {
-            float bx = x1 - 15f; var rng = new System.Random(77);
-            // bay markings and the booth lights over it
-            u.Box(TownMats.hiVis ?? E.black, V(bx - 1.6f, 0.06f, -110f), V(bx - 1.5f, 0.07f, -101f), false);
-            u.Box(TownMats.hiVis ?? E.black, V(bx + 1.5f, 0.06f, -110f), V(bx + 1.6f, 0.07f, -101f), false);
-            for (int i = 0; i < 3; i++) { u.Strip(V(bx - 1.2f, 6.4f, -103f - i * 3f), i == 1); u.Strip(V(bx + 1.2f, 6.4f, -103f - i * 3f), false); }
-            u.Store("tool_locker", V(x0 + 1.2f, 0.06f, -126.5f), 0f, V(1.0f, 1.9f, 0.5f));
-            u.Store("tool_locker", V(x0 + 2.4f, 0.06f, -126.5f), 0f, V(1.0f, 1.9f, 0.5f));
-            u.Store("workbench", V(x0 + 6f, 0.06f, -126.6f), 0f, V(2.0f, 1.0f, 0.7f));
-            u.Store("drill_press", V(x0 + 9f, 0.06f, -126.4f), 0f, V(0.6f, 1.7f, 0.6f));
-            // stacked tyres and paint tins
-            var tyre = TownMats.tyre ?? E.black;
-            for (int t = 0; t < 3; t++) for (int h = 0; h < 4; h++) u.Box(tyre, V(x1 - 2.4f - t * 0.75f, 0.06f + h * 0.22f, -127.4f), V(x1 - 1.75f - t * 0.75f, 0.26f + h * 0.22f, -126.75f), h == 0);
-            Color[] tins = { new Color(0.9f, 0.2f, 0.6f), new Color(0.15f, 0.45f, 0.9f), new Color(0.95f, 0.8f, 0.1f), new Color(0.1f, 0.1f, 0.1f), new Color(0.85f, 0.15f, 0.1f) };
-            for (int i = 0; i < 10; i++) { var m = HomeBuilder.FlatMetal(tins[i % tins.Length], 0.6f, 0.4f); float tx = x0 + 12f + (i % 5) * 0.32f, ty = 0.98f + (i / 5) * 0.32f; u.Box(m, V(tx, ty, -127.6f), V(tx + 0.26f, ty + 0.28f, -127.34f), false); }
-            u.Box(TownMats.panel ?? E.black, V(x0 + 11.8f, 0.06f, -127.8f), V(x0 + 13.7f, 0.95f, -127.2f), true); u.Box(TownMats.panel ?? E.black, V(x0 + 11.8f, 0.94f, -127.8f), V(x0 + 13.7f, 0.98f, -127.2f), false);
+            float bx = x1 - 15f; var k = u.inK;
+            Material C(Color c, float sm = 0.35f, float me = 0f) => HomeBuilder.FlatMetal(c, sm, me);
+            var white = C(new Color(0.9f, 0.9f, 0.88f), 0.45f); var epoxy = C(new Color(0.34f, 0.36f, 0.38f), 0.5f); var epoxyLt = C(new Color(0.6f, 0.62f, 0.62f), 0.5f);
+            var steel = C(new Color(0.6f, 0.62f, 0.64f), 0.6f, 0.8f); var blue = C(new Color(0.08f, 0.22f, 0.55f), 0.5f, 0.2f); var red = C(new Color(0.7f, 0.06f, 0.06f), 0.55f, 0.2f);
+            var black = C(new Color(0.04f, 0.04f, 0.045f), 0.4f); var pink = HomeBuilder.FlatMetal(new Color(0.95f, 0.2f, 0.6f), 0.5f, 0f); var yellow = TownMats.hiVis ?? E.black;
+            var tyre = TownMats.tyre ?? black; var wood = C(new Color(0.55f, 0.4f, 0.25f), 0.3f); var glass = TownMats.glassDark ?? E.windows;
+            // floor: grey epoxy, lighter in the booth, a pink stripe round the bay
+            k.Box(epoxy, V(x0 + 0.2f, 0.05f, -127.8f), V(x1 - 0.2f, 0.06f, -100.2f));
+            k.Box(epoxyLt, V(x0 + 0.4f, 0.06f, -126f), V(x0 + 12.6f, 0.065f, -112f));
+            foreach (float sx in new[] { -1.6f, 1.5f }) u.Box(yellow, V(bx + sx, 0.06f, -110f), V(bx + sx + 0.1f, 0.07f, -100.4f));
+            u.Box(pink, V(bx - 1.6f, 0.06f, -110.1f), V(bx + 1.6f, 0.07f, -110f));
+            // ---- the spray booth: x0+0.4 .. x0+12.6, z -126 .. -112, 3.4 high, open to the bay at the front behind a strip curtain
+            float b0 = x0 + 0.4f, b1 = x0 + 12.6f, bz0 = -126f, bz1 = -112f, bh = 3.4f;
+            u.Part(V(b0, 0, bz0), V(b1, 0, bz0), 0.05f, bh, white); u.Part(V(b0, 0, bz0), V(b0, 0, bz1), 0.05f, bh, white); u.Part(V(b1, 0, bz0), V(b1, 0, bz1), 0.05f, bh, white, (12f, 1f));
+            u.Box(white, V(b0, bh, bz0), V(b1, bh + 0.08f, bz1), false);                                    // booth ceiling
+            for (int i = 0; i < 4; i++) { float zz = bz0 + 1.6f + i * 3.4f; u.Box(E.glow, V(b0 + 1.2f, bh - 0.02f, zz), V(b1 - 1.2f, bh, zz + 0.5f)); } // filter ceiling lights
+            u.Light(V((b0 + b1) * 0.5f, bh - 0.4f, (bz0 + bz1) * 0.5f), new Color(1f, 0.98f, 0.95f), 10f);
+            for (int i = 0; i < 6; i++) { float zz = bz0 + 1f + i * 2.2f; u.Box(C(new Color(0.75f, 0.76f, 0.74f), 0.2f), V(b0 + 0.02f, 0.3f, zz), V(b0 + 0.06f, 1.0f, zz + 1.6f)); } // extraction filters in the back wall
+            u.Box(steel, V(b0 + 5.5f, bh + 0.08f, bz0 + 0.5f), V(b0 + 6.5f, 6.9f, bz0 + 1.5f), false);       // the extraction duct up through the roof
+            u.Box(steel, V(b0 + 5.3f, bh + 0.08f, bz0 + 0.3f), V(b0 + 6.7f, bh + 0.6f, bz0 + 1.7f), false);
+            for (int i = 0; i < 28; i++) { float xx = b0 + 0.1f + i * 0.43f; u.Box(C(new Color(0.85f, 0.88f, 0.9f), 0.8f), V(xx, 0.25f, bz1 - 0.02f), V(xx + 0.4f, bh, bz1)); } // strip curtain
+            // a spray gun on its stand and a mixing bench inside
+            u.Box(steel, V(b1 - 1.2f, 0.06f, bz0 + 0.6f), V(b1 - 1.15f, 1.4f, bz0 + 0.65f)); u.Box(black, V(b1 - 1.3f, 1.3f, bz0 + 0.55f), V(b1 - 1.05f, 1.45f, bz0 + 0.75f));
+            u.Box(steel, V(b0 + 0.3f, 0.06f, bz0 + 0.3f), V(b0 + 2.6f, 0.95f, bz0 + 1.0f), true); u.Box(steel, V(b0 + 0.3f, 0.95f, bz0 + 0.3f), V(b0 + 2.6f, 0.99f, bz0 + 1.0f));
+            Color[] tins = { new Color(0.9f, 0.2f, 0.6f), new Color(0.15f, 0.45f, 0.9f), new Color(0.95f, 0.8f, 0.1f), new Color(0.1f, 0.1f, 0.1f), new Color(0.85f, 0.15f, 0.1f), new Color(0.2f, 0.7f, 0.3f) };
+            for (int i = 0; i < 6; i++) k.Cyl(C(tins[i], 0.6f, 0.4f), V(b0 + 0.6f + i * 0.33f, 0.99f, bz0 + 0.65f), 0.12f, 0.24f, 10);
+            // ---- the two-post lift (east): blue posts, arms under a car that's up in the air
+            float lx = x1 - 4.6f, lz = -118f;
+            foreach (float sx in new[] { -1.75f, 1.75f })
+            {
+                u.Box(blue, V(lx + sx - 0.18f, 0.06f, lz - 0.25f), V(lx + sx + 0.18f, 4.2f, lz + 0.25f), true);
+                u.Box(steel, V(lx + sx - 0.3f, 0.06f, lz - 0.35f), V(lx + sx + 0.3f, 0.12f, lz + 0.35f));
+                u.Box(red, V(lx + sx - 0.12f, 3.7f, lz - 0.28f), V(lx + sx + 0.12f, 3.9f, lz + 0.28f));       // the motor housing
+                foreach (float sz in new[] { -1f, 1f }) { Vector3 a1 = V(lx + sx, 1.46f, lz + sz * 0.1f), a2 = V(lx + sx * 0.35f, 1.54f, lz + sz * 1.3f); u.Box(steel, Vector3.Min(a1, a2), Vector3.Max(a1, a2)); } // arms
+            }
+            u.Box(steel, V(lx - 1.95f, 4.2f, lz - 0.1f), V(lx + 1.95f, 4.35f, lz + 0.1f));                   // the top beam
+            u.Box(black, V(lx + 2.1f, 1.0f, lz - 0.1f), V(lx + 2.3f, 1.4f, lz + 0.1f));                    // control box
+            k.Cyl(yellow, V(lx + 0.4f, 0.06f, lz - 1.2f), 0.3f, 0.5f, 12); k.Cyl(black, V(lx + 0.4f, 0.56f, lz - 1.2f), 0.04f, 0.9f, 6); k.Cyl(black, V(lx + 0.4f, 1.46f, lz - 1.2f), 0.25f, 0.06f, 10, true, 0.12f); // oil drainer
+            // a roll cab of tools by the lift
+            u.Box(red, V(x1 - 1.4f, 0.06f, lz + 2.5f), V(x1 - 0.5f, 1.05f, lz + 4.0f), true);
+            for (int i = 0; i < 6; i++) u.Box(steel, V(x1 - 1.42f, 0.18f + i * 0.15f, lz + 2.6f), V(x1 - 1.4f, 0.2f + i * 0.15f, lz + 3.9f));
+            // ---- reception: the office by the side door (x1-10 .. x1, z -106 .. -100), glazed onto the workshop
+            float o0 = x1 - 10f, oz = -106f;
+            u.Part(V(o0, 0, oz), V(o0 + 4.5f, 0, oz), 0.05f, 2.7f, white, (3f, 1f)); u.Part(V(x1 - 1f, 0, oz), V(x1 - 0.2f, 0, oz), 0.05f, 2.7f, white);
+            u.Box(white, V(o0 + 4.5f, 0.05f, oz - 0.06f), V(x1 - 1f, 1.0f, oz + 0.06f), true); u.Box(white, V(o0 + 4.5f, 2.3f, oz - 0.06f), V(x1 - 1f, 2.7f, oz + 0.06f));
+            u.Solid(V(o0 + 4.5f, 0f, oz - 0.06f), V(x1 - 1f, 2.7f, oz + 0.06f));
+            u.Part(V(o0, 0, oz), V(o0, 0, -100.2f), 0.05f, 2.7f, white);
+            u.Box(glass, V(o0 + 4.5f, 1.0f, oz - 0.02f), V(x1 - 1f, 2.3f, oz + 0.02f));                       // window onto the workshop
+            u.Box(white, V(o0, 2.7f, oz), V(x1 - 0.2f, 2.78f, -100.2f));                                     // office ceiling
+            u.Strip(V(o0 + 5f, 2.68f, -103f), false);
+            u.Store("desk", V(o0 + 6.5f, 0.06f, -104.6f), 0f, V(1.6f, 0.78f, 0.75f));
+            u.Fx("monitor", V(o0 + 6.5f, 0.82f, -104.75f), 180f); u.Fx("office_chair", V(o0 + 6.5f, 0.06f, -103.6f), 180f);
+            u.Sofa(V(o0 + 1.6f, 0.06f, -101.2f), 0f); u.Store("coffee_table", V(o0 + 1.6f, 0.06f, -102.6f), 0f, V(1.0f, 0.45f, 0.55f));
+            u.Fx("vending", V(o0 + 0.6f, 0.06f, -104.8f), 90f); u.Fx("plant", V(x1 - 0.7f, 0.06f, -100.8f), 0f);
+            u.Store("picture", V(o0 + 0.08f, 1.5f, -102.2f), 90f, V(1.0f, 0.7f, 0.05f), false); u.Store("picture", V(x1 - 0.3f, 1.5f, -103.5f), -90f, V(0.8f, 0.6f, 0.05f), false);
+            // the price board behind the desk
+            u.Box(black, V(o0 + 5.5f, 1.4f, -105.88f), V(o0 + 7.5f, 2.4f, -105.84f)); for (int i = 0; i < 6; i++) u.Box(i % 2 == 0 ? pink : white, V(o0 + 5.7f, 2.2f - i * 0.14f, -105.84f), V(o0 + 5.7f + 1.2f - (i * 7 % 4) * 0.15f, 2.26f - i * 0.14f, -105.82f));
+            // rims on the outside of the office wall (a display for the punters)
+            for (int r = 0; r < 2; r++) for (int c = 0; c < 4; c++)
+            {
+                var rimC = new[] { steel, black, C(new Color(0.85f, 0.68f, 0.3f), 0.8f, 1f), C(new Color(0.9f, 0.9f, 0.92f), 0.6f, 0.2f) }[(r + c) % 4];
+                k.CylX(tyre, V(o0 - 0.12f, 0.9f + r * 0.85f, -105f + c * 1.0f), 0.32f, 0.2f, 14); k.CylX(rimC, V(o0 - 0.23f, 0.9f + r * 0.85f, -105f + c * 1.0f), 0.22f, 0.02f, 14);
+            }
+            // ---- the back wall: lockers, benches, pegboard, drill, compressor, racking, tyres
+            u.Store("tool_locker", V(x0 + 14f, 0.06f, -127.4f), 0f, V(1.0f, 1.9f, 0.5f)); u.Store("tool_locker", V(x0 + 15.1f, 0.06f, -127.4f), 0f, V(1.0f, 1.9f, 0.5f));
+            u.Store("workbench", V(x0 + 17.6f, 0.06f, -127.4f), 0f, V(2.0f, 1.0f, 0.7f)); u.Store("drill_press", V(x0 + 19.6f, 0.06f, -127.4f), 0f, V(0.6f, 1.7f, 0.6f));
+            u.Box(wood, V(x0 + 16.4f, 1.2f, -127.86f), V(x0 + 18.8f, 2.4f, -127.82f));                       // pegboard
+            for (int i = 0; i < 12; i++) { float tx = x0 + 16.55f + (i % 6) * 0.38f, ty = 1.35f + (i / 6) * 0.5f; u.Box(i % 3 == 0 ? red : black, V(tx, ty, -127.82f), V(tx + 0.05f, ty + 0.3f - (i % 4) * 0.04f, -127.78f)); }
+            // compressor: a red tank on its side with the motor on top
+            k.CylX(red, V(x0 + 21.6f, 0.45f, -127.2f), 0.32f, 1.2f, 14); u.Box(black, V(x0 + 21.3f, 0.75f, -127.4f), V(x0 + 21.9f, 1.1f, -127.0f)); u.Solid(V(x0 + 20.9f, 0f, -127.6f), V(x0 + 22.3f, 1.1f, -126.8f));
+            // steel racking with boxes of parts
+            for (int lv = 0; lv < 4; lv++) u.Box(steel, V(x0 + 23f, 0.15f + lv * 0.6f, -127.8f), V(x0 + 26f, 0.19f + lv * 0.6f, -127.1f), lv == 0);
+            foreach (float px in new[] { x0 + 23f, x0 + 25.95f }) foreach (float pz in new[] { -127.8f, -127.15f }) u.Box(blue, V(px, 0.06f, pz), V(px + 0.05f, 2.3f, pz + 0.05f));
+            u.Solid(V(x0 + 23f, 0f, -127.8f), V(x0 + 26f, 2.3f, -127.1f));
+            for (int lv = 0; lv < 4; lv++) for (int i = 0; i < 4; i++) { var bc = new[] { C(new Color(0.6f, 0.45f, 0.28f), 0.2f), red, blue, black }[(lv + i) % 4]; float bxx = x0 + 23.15f + i * 0.72f; u.Box(bc, V(bxx, 0.19f + lv * 0.6f, -127.7f), V(bxx + 0.6f, 0.19f + lv * 0.6f + 0.32f + (i % 2) * 0.08f, -127.2f)); }
+            // tyres stacked by the lift
+            for (int t = 0; t < 4; t++) for (int h = 0; h < 5; h++) k.Cyl(tyre, V(x1 - 3.4f + t * 0.72f, 0.06f + h * 0.22f, -127.1f), 0.32f, 0.21f, 12, true, 0.32f);
+            u.Solid(V(x1 - 3.8f, 0f, -127.5f), V(x1 - 0.7f, 1.2f, -126.7f));
+            // fire point, oil drums, a wheelie bin of rags
+            u.Store("extinguisher", V(x0 + 13.2f, 0.06f, -111.5f), 90f, V(0.2f, 0.6f, 0.2f), false); u.Store("extinguisher", V(o0 - 0.3f, 0.06f, -107f), -90f, V(0.2f, 0.6f, 0.2f), false);
+            for (int i = 0; i < 3; i++) u.Store("barrel", V(x0 + 13.6f + i * 0.7f, 0.06f, -126.6f), i * 40f, V(0.6f, 0.9f, 0.6f));
+            // posters and the house rules
+            u.Store("picture", V(x0 + 12.75f, 2.0f, -119f), 90f, V(1.2f, 0.8f, 0.05f), false); u.Store("picture", V(x0 + 20f, 3.0f, -127.85f), 0f, V(1.6f, 1.0f, 0.05f), false);
+            // wall lining: pale grey panels to 3m with a pink stripe, the house sign on the back wall, cones by the shutter
+            var lining = C(new Color(0.78f, 0.79f, 0.8f), 0.35f);
+            void Line(Vector3 a, Vector3 b, Vector3 n)
+            {
+                Vector3 mn = Vector3.Min(a, b), mx = Vector3.Max(a, b); Vector3 t = new Vector3(Mathf.Abs(n.x), 0f, Mathf.Abs(n.z)) * 0.025f;
+                k.Box(lining, mn.WithY(0.06f), mx.WithY(3f) + t); k.Box(pink, mn.WithY(1.1f) + n * 0.01f, (mx + t).WithY(1.26f) + n * 0.01f);
+            }
+            Line(V(x0 + 0.3f, 0, -127.7f), V(x0 + 0.3f, 0, -100.3f), Vector3.right);
+            Line(V(x1 - 0.325f, 0, -127.7f), V(x1 - 0.325f, 0, -106.1f), Vector3.left);
+            Line(V(x0 + 0.3f, 0, -127.7f), V(x1 - 0.3f, 0, -127.7f), Vector3.forward);
+            Line(V(x0 + 0.3f, 0, -100.325f), V(x1 - 18f, 0, -100.325f), Vector3.back); Line(V(x1 - 12f, 0, -100.325f), V(o0, 0, -100.325f), Vector3.back);
+            u.Sign(TownMats.signsServices, Bld.SignCell(23), V(x0 + 20f, 4.6f, -127.6f), Vector3.forward, 7.2f, 1.2f, false);
+            for (int i = 0; i < 4; i++) { var cp = V(x1 - 18.6f + (i % 2) * 0.25f, 0.06f, -101.2f - i * 0.5f); k.Box(black, cp + V(-0.17f, 0f, -0.17f), cp + V(0.17f, 0.03f, 0.17f)); k.Cyl(C(new Color(0.95f, 0.35f, 0.05f), 0.4f), cp + V(0, 0.03f, 0), 0.13f, 0.45f, 10, true, 0.025f); }
+            // workshop lights: rows of strips, a couple of them real
+            for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) u.Strip(V(x0 + 16f + c * 6f, 6.4f, -104f - r * 8f), (r == 0 && c == 1) || (r == 1 && c == 2));
             var shop = new GameObject("Spray & Slam bay").AddComponent<SprayShop>(); shop.transform.SetParent(g, false);
             shop.bay = V(bx, 0f, -105.5f); shop.yaw = 0f; // nose out to the road
         }
@@ -259,6 +346,18 @@ namespace ASBO.Slice
             var root = new GameObject("Scrapyard Wrecks").transform; root.SetParent(parent, false);
             string[] kinds = { "saloon90", "hatch70", "boxy80", "estate90" }; int i = 0;
             foreach (var (p, yaw) in ScrapSpots) CarKit.Scenery(root, kinds[i % kinds.Length], i++ % 2 == 0 ? CarKit.Wear.Wreck : CarKit.Wear.Burnt, p + Vector3.up * 0.05f, yaw, 900 + i);
+            // Spray & Slam: a car in the booth getting a respray, another up on the lift
+            var ss = new GameObject("Spray & Slam cars").transform; ss.SetParent(parent, false);
+            var inBooth = CarKit.Scenery(ss, "hatch90", CarKit.Wear.Clean, V(220.5f, 0.07f, -119f), 0f, 7311);
+            CarKit.Scenery(ss, "saloon90", CarKit.Wear.Dirty, V(243.2f, 0.07f, -109.5f), 180f, 7313); // a customer's, waiting its turn
+            Debug.Log($"[ASBO] spray & slam cars: booth {(inBooth != null)}");
+            var up = CarKit.Scenery(ss, "saloon90", CarKit.Wear.Tired, V(243.4f, 0.07f, -118f), 0f, 7312);
+            if (up != null)
+            {
+                up.transform.position = V(243.4f, 1.55f, -118f);
+                foreach (var c in up.GetComponents<ParkedCar>()) Object.Destroy(c);
+                foreach (var c in up.GetComponents<UnityEngine.AI.NavMeshObstacle>()) Object.Destroy(c);
+            }
         }
     }
 }
