@@ -508,9 +508,10 @@ namespace ASBO.Slice
             if (furnGo != null) SetLayer(furnGo, Bld.DetailLayer);
             if (trimGo != null) SetLayer(trimGo, Bld.DetailLayer);
             var cols = new GameObject("Solids"); cols.transform.SetParent(root, false);
+            var fcols = new GameObject("FurnSolids"); fcols.transform.SetParent(root, false); fcols.layer = PlayerCtl.FurnLayer;
             foreach (var s in solids)
             {
-                var bc = cols.AddComponent<BoxCollider>(); bc.center = s.c; bc.size = new Vector3(Mathf.Max(0.02f, s.s.x), Mathf.Max(0.02f, s.s.y), Mathf.Max(0.02f, s.s.z));
+                var bc = (s.yaw == FurnMark ? fcols : cols).AddComponent<BoxCollider>(); bc.center = s.c; bc.size = new Vector3(Mathf.Max(0.02f, s.s.x), Mathf.Max(0.02f, s.s.y), Mathf.Max(0.02f, s.s.z));
             }
             Vector3 za = P(U0, 0f, D0), zb = P(U1, 0f, D1);
             home.zoneRects.Add(Rect.MinMaxRect(Mathf.Min(za.x, zb.x), Mathf.Min(za.z, zb.z), Mathf.Max(za.x, zb.x), Mathf.Max(za.z, zb.z)));

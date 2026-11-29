@@ -118,6 +118,19 @@ namespace ASBO.Slice
             AddCover(c);
         }
 
+        /// <summary>An on-foot button that does one thing when pressed.</summary>
+        void Tap(string id, string text, Vector2 pos, float size, Color tint, Action act)
+        {
+            var c = AddCtl(id, text, true, false, false, pos, default, size);
+            var face = Rect("Face", c.rt, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size)); Stretch(face);
+            Img(face, disc, tint);
+            var ring2 = Rect("Ring", face, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero); Stretch(ring2); Img(ring2, ring, new Color(1, 1, 1, 0.55f), false);
+            var hb = face.gameObject.AddComponent<HoldButton>(); hb.set = v => { if (v) act(); };
+            Label(face, text, Mathf.RoundToInt(size * 0.2f)).rectTransform.sizeDelta = new Vector2(size, size);
+            c.onScreen = new Behaviour[] { hb };
+            AddCover(c);
+        }
+
         /// <summary>A driving button that holds a TouchCar flag while pressed (FORWARD also boosts when dragged upwards).</summary>
         void Hold(string id, string text, bool bottomLeft, Vector2 pos, float size, Color tint, Action<bool> set)
         {
@@ -177,6 +190,7 @@ namespace ASBO.Slice
             Button("fists", "FISTS", "<Gamepad>/dpad/up", true, false, new Vector2(-560, 560), default, 115, dark);
             Button("talk", "TALK", "<Gamepad>/buttonNorth", true, false, new Vector2(-330, 560), default, 130, new Color(0.15f, 0.35f, 0.25f, 0.55f));
             Button("crouch", "CROUCH", "<Gamepad>/rightStickPress", true, false, new Vector2(-790, 520), default, 115, dark); // crouch / sneak (jump at a wall climbs it)
+            Tap("view", "VIEW", new Vector2(-150, 640), 105, dark, () => PlayerCtl.viewTap = true); // first person indoors and back
             // driving, laid out like the old game: pedals on the left, steering buttons on the right
             Hold("vfwd", "FORWARD", true, new Vector2(192, 475), 250, new Color(0.08f, 0.35f, 0.12f, 0.5f), v => TouchCar.fwd = v);
             Hold("vbrake", "BRAKE\nREVERSE", true, new Vector2(440, 200), 220, new Color(0.45f, 0.08f, 0.06f, 0.5f), v => TouchCar.brake = v); // brakes, then reverses once stopped

@@ -583,6 +583,32 @@ namespace ASBO.Slice
                 Debug.Log("[ASBO] shoptour: done"); Destroy(gameObject);
             }
         }
+        /// <summary>The indoor camera in a house's rooms: the shoulder view from each room's corner looking across, then first person
+        /// (Shots/ic_*.png, from the game's own camera, so it's what you'd see).</summary>
+        public static void IndoorCam(int house) { new GameObject("IndoorCam").AddComponent<RunIndoorCam>().house = house; }
+        class RunIndoorCam : MonoBehaviour
+        {
+            public int house;
+            IEnumerator Start()
+            {
+                yield return new WaitForSeconds(0.5f);
+                var pc = FindFirstObjectByType<PlayerCtl>(); var list = new System.Collections.Generic.List<Home>(Home.All); list.RemoveAll(x => x == null || x.rooms.Count < 4);
+                list.Sort((a, b) => string.CompareOrdinal(a.name, b.name)); if (pc == null || house >= list.Count) { Destroy(gameObject); yield break; }
+                var h = list[house]; bool fpWas = PlayerCtl.FirstPerson; int n = 0;
+                foreach (var r in h.rooms)
+                {
+                    if (r.lv != 0 || n >= 4) continue; if (r.type != "lounge" && r.type != "kitchen" && r.type != "hall" && r.type != "diner") continue;
+                    Vector3 c = r.centre; float hw = Mathf.Abs(r.u1 - r.u0) * 0.5f - 0.6f, hd = Mathf.Abs(r.d1 - r.d0) * 0.5f - 0.6f;
+                    Vector3 corner = h.transform.TransformPoint(new Vector3(c.x - Mathf.Max(0f, hw) * 0.6f, c.y + 0.1f, c.z + Mathf.Max(0f, hd) * 0.6f));
+                    Vector3 look = h.transform.TransformPoint(new Vector3(c.x + hw, c.y, c.z - hd)) - corner; float yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
+                    PlayerCtl.FirstPerson = false; pc.Teleport(corner, yaw, 14f); yield return new WaitForSeconds(1.6f); DebugCmd.Shot($"ic_{n}_tp_{r.type}"); yield return new WaitForSeconds(0.3f);
+                    PlayerCtl.FirstPerson = true; yield return new WaitForSeconds(1.0f); DebugCmd.Shot($"ic_{n}_fp_{r.type}"); yield return new WaitForSeconds(0.3f);
+                    n++;
+                }
+                PlayerCtl.FirstPerson = fpWas; Debug.Log($"[ASBO] indoorcam {h.name}: {n} rooms"); Destroy(gameObject);
+            }
+        }
+
         public static void Tour(int house) { new GameObject("HomeTour").AddComponent<Run>().house = house; }
         class Run : MonoBehaviour
         {

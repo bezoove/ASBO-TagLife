@@ -11,6 +11,8 @@ namespace ASBO.Slice
         readonly List<Rect>[] hard = { new List<Rect>(), new List<Rect>(), new List<Rect>() };
         MeshKit deco = new MeshKit(); readonly HashSet<Room> skip = new HashSet<Room>();
         public static bool PinchCheck = true;
+        /// <summary>A solid's yaw slot set to this marks it as furniture (its collider goes on the furniture layer the camera ignores).</summary>
+        public const float FurnMark = 999f;
         void HardRect(int lv, Rect fp) { hard[lv].Add(fp); cutBase[lv] = -1; }
         Material wood, wood2, metal, black, ceramic, worktop, fabric, lino;
         public float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
@@ -121,7 +123,7 @@ namespace ASBO.Slice
             }
             lastCand = c; lastWall = c.wall; r.taken.Add(c.fp);
             curRoom = r; furn.Push(P(c.cu, Y[r.lv], c.cd), WorldYaw(c.fu, c.fd)); draw(); furn.Pop(); curRoom = null;
-            if (collide && h > 0.05f) solids.Add((P(c.cu, Y[r.lv] + h / 2, c.cd), new Vector3(c.fp.width, h, c.fp.height), 0f));
+            if (collide && h > 0.05f) solids.Add((P(c.cu, Y[r.lv] + h / 2, c.cd), new Vector3(c.fp.width, h, c.fp.height), FurnMark)); // furniture: stops you, not the camera
             if (kind != null) AddSpot(r, kind, label, tag, c.cu, c.cd, Y[r.lv], c.fu, c.fd, hidden, seat);
             return true;
         }

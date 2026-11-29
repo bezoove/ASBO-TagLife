@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Unity.Cinemachine;
@@ -17,7 +18,55 @@ namespace ASBO.Slice
         [System.NonSerialized] public string scripted; float scriptT;
         [System.NonSerialized] public float showSpeed = -1f, showYaw = float.NaN, showRadius = -1f, showPitch = float.NaN;
         CharacterController cc; Person person; Camera cam;
-        CinemachineCamera vcam; CinemachineOrbitalFollow orbit; Transform camTarget;
+        CinemachineCamera vcam; CinemachineOrbitalFollow orbit; Transform camTarget; CinemachineDeoccluder deocc;
+        /// <summary>The layer for furniture solids indoors: they stop you, not the camera.</summary>
+        public const int FurnLayer = 26;
+        /// <summary>First person when indoors (remembered).</summary>
+        public static bool FirstPerson { get { if (fpPref < 0) fpPref = PlayerPrefs.GetInt("view.fp", 0); return fpPref == 1; } set { fpPref = value ? 1 : 0; PlayerPrefs.SetInt("view.fp", fpPref); } }
+        static int fpPref = -1; bool wasFp;
+        void ShowBody(bool on) { if (person == null) return; foreach (var r in person.GetComponentsInChildren<Renderer>(true)) if (r.gameObject.layer != Person.RagdollLayer || true) r.forceRenderingOff = !on; }
+
+        // ---- indoors: anything between the camera and you (doors, bought-in furniture, the near end of a merged room's
+        // furniture can't be split, so those are left) is switched off for as long as it's in the way, and you go see-through
+        // only if the camera ends up right in your face
+        readonly List<Renderer> seeHidden = new List<Renderer>(), still = new List<Renderer>(); readonly RaycastHit[] seeHits = new RaycastHit[16];
+        float seeT; bool bodyFaded;
+        void SeeThrough()
+        {
+            if (Time.time < seeT) return; seeT = Time.time + 0.06f;
+            var c = cam != null ? cam.transform.position : camTarget.position; Vector3 head = transform.position + Vector3.up * 1.5f;
+            Vector3 d = head - c; float len = d.magnitude; still.Clear();
+            if (len > 0.05f)
+            {
+                var ray = new Ray(c, d / len);
+                // door leaves (collider on the leaf) and pieces placed with a collider
+                int n = Physics.SphereCastNonAlloc(ray, 0.15f, seeHits, len - 0.3f, (1 << Bld.DetailLayer) | 1, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
+                {
+                    var col = seeHits[i].collider; if (col == null) continue;
+                    if (col.GetComponentInParent<PropDoor>() is PropDoor pd) foreach (var r in pd.GetComponentsInChildren<Renderer>()) still.Add(r);
+                }
+                // bought-in furniture has no colliders of its own: test their bounds along the line
+                foreach (var h in Home.All)
+                {
+                    if (h == null || (h.WCentre - head).sqrMagnitude > 400f) continue;
+                    var sf = h.transform.Find("StoreFurniture"); if (sf == null || !sf.gameObject.activeInHierarchy) continue;
+                    foreach (Transform piece in sf)
+                        foreach (var r in piece.GetComponentsInChildren<Renderer>())
+                            if (r.bounds.IntersectRay(ray, out float dist) && dist < len - 0.35f && r.bounds.size.y > 0.25f) still.Add(r);
+                }
+            }
+            foreach (var r in seeHidden) if (r != null && !still.Contains(r)) r.forceRenderingOff = false;
+            foreach (var r in still) if (r != null) r.forceRenderingOff = true;
+            seeHidden.Clear(); seeHidden.AddRange(still);
+            // the camera squeezed right up to you (a tight corner): fade you out rather than fill the screen with the back of your head
+            bool close = len < 0.75f; if (close != bodyFaded) { bodyFaded = close; ShowBody(!close); }
+        }
+        void ClearSeeThrough()
+        {
+            if (seeHidden.Count > 0) { foreach (var r in seeHidden) if (r != null) r.forceRenderingOff = false; seeHidden.Clear(); }
+            if (bodyFaded) { bodyFaded = false; if (!wasFp) ShowBody(true); }
+        }
         float yaw, pitch = 12f, vy, bodyYaw, yawVel, turnLeft, turnTimer; Vector3 vel, velRef;
         bool inCar, spectate; int shotN;
         LocoSpeeds sp = new LocoSpeeds();
@@ -55,8 +104,9 @@ namespace ASBO.Slice
             orbit.TrackerSettings.PositionDamping = Vector3.zero; orbit.TrackerSettings.RotationDamping = Vector3.zero;
             var comp = vg.AddComponent<CinemachineRotationComposer>();
             comp.Composition.ScreenPosition = new Vector2(0f, 0.05f); comp.Damping = Vector2.zero;
-            var deocc = vg.AddComponent<CinemachineDeoccluder>();
-            deocc.CollideAgainst = ~((1 << 2) | (1 << Person.VehicleLayer) | (1 << Person.RagdollLayer)); // cars and bodies don't shove the camera about
+            deocc = vg.AddComponent<CinemachineDeoccluder>();
+            // cars, bodies and the furniture (doors, bought-in pieces) don't shove the camera about: walls do; furniture in the way is hidden instead
+            deocc.CollideAgainst = ~((1 << 2) | (1 << Person.VehicleLayer) | (1 << Person.RagdollLayer) | (1 << Bld.DetailLayer) | (1 << FurnLayer));
             deocc.MinimumDistanceFromTarget = 0.25f;
             var av = deocc.AvoidObstacles; av.Enabled = true; av.CameraRadius = 0.12f;
             av.MinimumOcclusionTime = 0.25f; // a lamp post or a tree flicking past doesn't make it jump in and out
@@ -201,6 +251,8 @@ namespace ASBO.Slice
             Vector3 dir = camYaw * new Vector3(inp.x, 0, inp.y); if (dir.sqrMagnitude > 1e-4f) dir.Normalize();
             // crouch (Z / pad right stick click / the touch button): a slow, quiet sneak; stand up again only where there's headroom
             if ((kb != null && kb.zKey.wasPressedThisFrame) || (pad != null && pad.rightStickButton.wasPressedThisFrame) || crouchTap) { crouchTap = false; SetCrouch(!crouched); }
+            // first person indoors (V / the VIEW button): handy for going through a room; back to the shoulder view outside
+            if ((kb != null && kb.vKey.wasPressedThisFrame) || viewTap) { viewTap = false; FirstPerson = !FirstPerson; World.Toast(FirstPerson ? "First person (indoors). Tap VIEW to go back." : "Over the shoulder.", 0); }
             bool sprintHeld = (kb != null && kb.leftShiftKey.isPressed) || (pad != null && pad.leftStickButton.isPressed) || touchStick && FloatStick.Sprint;
             if (crouched && sprintHeld && mag > 0.5f) SetCrouch(false); // breaking cover: straight up out of the crouch and away
             bool sprint = !crouched && (fakeSprint || TestSprint || (kb != null && kb.leftShiftKey.isPressed) || (pad != null && pad.leftStickButton.isPressed) || touchStick && FloatStick.Sprint);
@@ -477,7 +529,7 @@ namespace ASBO.Slice
         }
 
         // ------------------------------------------------------------------ crouching and climbing
-        bool crouched, climbing; public static bool crouchTap, jumpTap;
+        bool crouched, climbing; public static bool crouchTap, jumpTap, viewTap;
         /// <summary>The last driver you dragged out of their car.</summary>
         [System.NonSerialized] public Person LastCarjacked;
         Person spare;
@@ -741,7 +793,16 @@ namespace ASBO.Slice
             else camTarget.position = Vector3.Lerp(camTarget.position, focus, 1f - Mathf.Exp(-14f * Time.deltaTime));
             if (inCar && VehT != null && VehSpeed > 2f && Vector3.Dot(VehVel, VehT.forward) > 0) yaw = Mathf.LerpAngle(yaw, VehT.eulerAngles.y, 2f * Time.deltaTime);
             bool indoors = !inCar && GameAudio.I != null && GameAudio.I.InsideAny(transform.position + Vector3.up);
-            orbit.Radius = Mathf.Lerp(orbit.Radius, inCar ? CarView : indoors ? 2.4f : spectate ? 6f : 4.2f, 4f * Time.deltaTime);
+            // indoors: in close and a touch lower over the shoulder, a wider lens to take in the room; first person if picked
+            bool fp = FirstPerson && indoors && person != null && person.state == Person.State.Walking;
+            float wantR = inCar ? CarView : fp ? 0.05f : indoors ? 2.0f : spectate ? 6f : 4.2f;
+            orbit.Radius = Mathf.Lerp(orbit.Radius, wantR, (fp || wasFp ? 10f : 4f) * Time.deltaTime);
+            if (fp) camTarget.position = transform.position + Vector3.up * (crouched ? 1.05f : 1.62f) + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 0f, 0.12f);
+            var lens = vcam.Lens; float wantFov = fp ? 70f : indoors ? 62f : 55f; lens.FieldOfView = Mathf.Lerp(lens.FieldOfView, wantFov, 4f * Time.deltaTime); vcam.Lens = lens;
+            if (fp != wasFp) { wasFp = fp; ShowBody(!fp); if (fp) bodyYaw = yaw; }
+            if (fp) bodyYaw = yaw; // you face where you look
+            if (deocc != null) { var av = deocc.AvoidObstacles; av.MinimumOcclusionTime = indoors ? 0f : 0.25f; av.Damping = indoors ? 0.1f : 0.35f; av.DampingWhenOccluded = indoors ? 0.05f : 0.15f; deocc.AvoidObstacles = av; }
+            if (indoors && !fp) SeeThrough(); else ClearSeeThrough();
             if (!inCar && Fighter.Session.Hot && fighter != null && Time.time - lookT > 0.8f)
             {
                 var foe = fighter.Target != null ? fighter.Target : fighter.NearestFoe();
