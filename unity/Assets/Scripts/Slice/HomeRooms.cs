@@ -168,6 +168,31 @@ namespace ASBO.Slice
             foreach (var w in wins) if (w.lv >= 0) { var wi = WinIn(w); var rm = RoomAt(w.lv, wi.x, wi.y); if (rm != null && rm.type != "garage" && H.Occupied) Curtains(w); }
         }
 
+        // ------------------------------------------------------------------ a picture on a clear bit of wall (no window, no door near it)
+        void Picture(Room r)
+        {
+            var sides = new List<char> { 'F', 'B', 'L', 'R' }; for (int i = sides.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (sides[i], sides[j]) = (sides[j], sides[i]); }
+            foreach (char sd in sides)
+            {
+                bool alongU = sd == 'F' || sd == 'B'; float a0 = alongU ? r.u0 : r.d0, a1 = alongU ? r.u1 : r.d1; if (a1 - a0 < 1.4f) continue;
+                float mid = (a0 + a1) * 0.5f, at = sd == 'F' ? r.d0 : sd == 'B' ? r.d1 : sd == 'L' ? r.u0 : r.u1;
+                bool clear = true;
+                foreach (var w in wins) if (w.lv == r.lv && w.Side == sd && w.u1 > mid - 0.7f && w.u0 < mid + 0.7f && Mathf.Abs((sd == 'F' ? D0 : sd == 'B' ? D1 : sd == 'L' ? U0 : U1) - at) < 0.4f) { clear = false; break; }
+                if (!clear) continue;
+                foreach (var w in walls)
+                {
+                    if (w.lv != r.lv || (w.axis == 'u') != alongU || Mathf.Abs(w.at - at) > 0.2f) continue;
+                    foreach (var g in w.gaps) if (Mathf.Abs(g.c - mid) < g.w / 2 + 0.6f) { clear = false; break; }
+                    if (!clear) break;
+                }
+                if (!clear) continue;
+                float off = 0.075f; float pu = alongU ? mid : at + (sd == 'L' ? off : -off), pd = alongU ? at + (sd == 'F' ? off : -off) : mid;
+                float fu = sd == 'L' ? 1f : sd == 'R' ? -1f : 0f, fd = sd == 'F' ? 1f : sd == 'B' ? -1f : 0f;
+                furn.Push(P(pu, Y[r.lv] + 1.25f, pd), WorldYaw(fu, fd)); var go = StoreGo("picture", new Vector3(0.75f, 0.78f, 0.1f)); furn.Pop();
+                if (go != null) return;
+            }
+        }
+
         // ------------------------------------------------------------------ every room
         void Dress(Room r)
         {
@@ -191,6 +216,7 @@ namespace ASBO.Slice
                 }
             }
             done:
+            if ((r.type == "lounge" || r.type == "bed" || r.type == "hall" || r.type == "landing" || r.type == "diner") && StoreKit.Has("picture") && Chance(0.65)) Picture(r);
             // a radiator under the first window on a front or back wall
             foreach (var w in wins)
             {
@@ -248,6 +274,7 @@ namespace ASBO.Slice
             if (s1) { var c = lastCand; AddSpot(r, "rummage", "Check down the sofa", "sofa", c.cu + (c.wall == 'F' || c.wall == 'B' ? sw / 2 - 0.1f : 0f), c.cd + (c.wall == 'L' || c.wall == 'R' ? sw / 2 - 0.1f : 0f), Y[r.lv], c.fu, c.fd, false); }
             if (thin < 1 && area > 9f && Chance(0.65)) { float cw = 0.95f; if (Put(r, cw, 0.9f, 0.9f, "FBLR", () => Armchair(sofa), "sit", "Sit in the armchair", "armchair", false, 0.05f, true, true, 0.45f)) { } }
             if (thin < 1 && area > 14f && Chance(0.5)) Put(r, 1.5f, 0.9f, 0.9f, "FBLR", () => Sofa(1.5f, sofa), "sit", "Sit on the settee", "settee", false, 0.05f, false, true, 0.45f);
+            if (area > 13f && H.wealth > 0.55f && StoreKit.Has("piano") && Chance(0.35)) Put(r, 1.75f, 0.85f, 1.4f, "FBLR", () => Store("piano", new Vector3(1.75f, 1.4f, 0.85f)), "say", "Have a go on the keyboard", "Chopsticks. Badly. Someone upstairs bangs on the floor.");
             if (thin < 2 && tv && s1) { PutAt(r, (lastTv.x + lastCand.cu) * 0.5f, (lastTv.y + lastCand.cd) * 0.5f, 1.0f, 0.5f, 0.42f, tw == 'F' || tw == 'B', CoffeeTable, "rummage", "Look on the table", "table", false, 0.1f); }
             if (H.era == 0 || (H.era == 1 && Chance(0.4))) Put(r, 1.2f, 0.28f, 1.05f, "FBLR", FireplaceOld, null, null, null, false, 0.05f, false, true);
             Put(r, 1.4f, 0.46f, 0.88f, "FBLR", () => Sideboard(1.4f), "rummage", "Open the sideboard", "sideboard");

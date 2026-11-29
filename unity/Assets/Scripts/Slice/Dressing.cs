@@ -28,7 +28,7 @@ namespace ASBO.Slice
             foreach (var h in Estate.Houses) House(h);
             Verges();
             Wrecks();
-            Street(); Kits();
+            Street(); Kits(); Yards();
             Outcrop(new Vector3(92f, 0f, -70f), 1f);   // out past the estate's back gardens, on the rising fields
             Outcrop(new Vector3(-92f, 0f, -60f), 0.8f);
             Debug.Log($"[ASBO] dressing: {root.childCount} pieces placed");
@@ -49,6 +49,27 @@ namespace ASBO.Slice
             var g = Object.Instantiate(pf, pos, Quaternion.Euler(0f, yaw, 0f), root);
             if (!Mathf.Approximately(scale, 1f)) g.transform.localScale = Vector3.one * scale;
             return g;
+        }
+
+        /// <summary>A bought-in piece (StoreKit) on the ground at pos, solid; null if not in this build.</summary>
+        static GameObject PutStore(string cat, Vector3 pos, float yaw, Vector3 fit)
+        {
+            if (!StoreKit.Has(cat)) return null;
+            if (Physics.Raycast(pos + Vector3.up * 2.5f, Vector3.down, out var hit, 6f, Mask, QueryTriggerInteraction.Ignore)) pos.y = hit.point.y;
+            var g = StoreKit.Place(root, cat, Matrix4x4.TRS(pos, Quaternion.Euler(0f, yaw, 0f), Vector3.one), fit, rng);
+            StoreKit.Collide(g, 0.85f); return g;
+        }
+        /// <summary>Barrels and boxes round the yards: the mill's loading side, the back of the parades.</summary>
+        static void Yards()
+        {
+            if (!StoreKit.Has("barrel")) return;
+            foreach (var (x, z) in new[] { (-104f, 64.6f), (-105.1f, 64.2f), (-104.5f, 63.1f), (-131f, 64.5f), (-132.2f, 64.3f) })
+            {
+                var g = PutStore("barrel", new Vector3(x + R(-0.1f, 0.1f), 0f, z + R(-0.1f, 0.1f)), R(0f, 360f), new Vector3(0.62f, 0.95f, 0.62f));
+                if (g != null && g.GetComponent<BoxCollider>() != null) { var rb = g.AddComponent<Rigidbody>(); rb.mass = 60f; } // you can kick them over
+            }
+            foreach (var (x, z) in new[] { (-102.5f, 64.6f), (-102.4f, 63.8f), (-133.5f, 64.6f) })
+                PutStore("box", new Vector3(x, 0f, z), R(0f, 360f), new Vector3(0.5f, 0.4f, 0.65f));
         }
 
         static void Sink(GameObject g, float by) { if (g != null) g.transform.position += Vector3.down * by; } // bed rocks into the ground

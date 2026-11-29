@@ -26,6 +26,17 @@ namespace ASBO.Slice
             var mr = leaf.AddComponent<MeshRenderer>(); mr.sharedMaterials = new[] { PropLib.I.opaque, PropLib.I.glass }; mr.shadowCastingMode = ShadowCastingMode.Off;
             var bc = leaf.AddComponent<BoxCollider>(); bc.center = e.center; bc.size = e.size;
             leaf.layer = Bld.DetailLayer;
+            // inside doors: a proper panelled door (the pack's leaf and handle, not its frame) where it's in the build
+            if (id == "door" && StoreKit.Has("door_leaf"))
+            {
+                var m = Matrix4x4.TRS(new Vector3(e.center.x, e.center.y - e.size.y * 0.5f, e.center.z), Quaternion.identity, Vector3.one);
+                var look = StoreKit.Place(leaf.transform, "door_leaf", m, new Vector3(e.size.x, e.size.y, 0f), new System.Random(Mathf.RoundToInt(p.x * 31f + p.z * 17f)), -1, false, "frame");
+                if (look != null)
+                {
+                    var mf0 = leaf.GetComponent<MeshFilter>();
+                    if (Application.isPlaying) { Object.Destroy(mr); Object.Destroy(mf0); } else { Object.DestroyImmediate(mr); Object.DestroyImmediate(mf0); }
+                }
+            }
             var d = hinge.AddComponent<PropDoor>(); d.id = id; d.lockTag = tag ?? ""; d.leaf = leaf.transform;
             return d;
         }

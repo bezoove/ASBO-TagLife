@@ -135,6 +135,20 @@ namespace ASBO.Slice
                     if (i == b.n - 1) { if (mirror) hb.endU0 = true; else hb.endW = true; } // high-x gable
                     hb.H = Household.Make(houseSeq++, hr);
                     hb.Build(g);
+                    // some back gardens have plastic garden furniture on the patio: solid, and you can sit on it
+                    var gr = new System.Random(b.seed * 131 + i * 7);
+                    if (StoreKit.Has("garden_table") && gr.NextDouble() < 0.45)
+                    {
+                        float gcx = x0 + W * 0.5f + (float)(gr.NextDouble() - 0.5) * 1.2f, gcz = -D - 1.35f; var holder = StoreKit.Holder(g);
+                        StoreKit.Collide(StoreKit.Place(holder, "garden_table", Matrix4x4.Translate(new Vector3(gcx, 0.05f, gcz)), new Vector3(0.9f, 0.75f, 0.9f), gr));
+                        foreach (int side in new[] { -1, 1 })
+                        {
+                            if (gr.NextDouble() < 0.25) continue;
+                            var cp = new Vector3(gcx + side * 0.8f, 0.05f, gcz); var chair = StoreKit.Place(holder, "garden_chair", Matrix4x4.TRS(cp, Quaternion.Euler(0f, side > 0 ? -90f : 90f, 0f), Vector3.one), new Vector3(0.6f, 0.85f, 0.6f), gr);
+                            StoreKit.Collide(chair, 0.7f);
+                            if (chair != null && hb.Built != null) hb.Built.spots.Add(new Home.SpotRec { kind = "sit", label = "Sit in the garden chair", tag = "chair", pos = hb.Built.transform.InverseTransformPoint(g.TransformPoint(cp)), yaw = g.eulerAngles.y + (side > 0 ? -90f : 90f) - hb.Built.transform.eulerAngles.y, room = 0, lv = 0, h = 0.44f });
+                        }
+                    }
                 }
             }
             k.Box(M.black, new Vector3(len - 0.04f, 0f, 0.02f), new Vector3(len + 0.04f, Eave - 0.2f, 0.1f));

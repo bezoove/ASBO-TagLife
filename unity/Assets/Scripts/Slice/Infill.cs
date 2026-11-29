@@ -573,7 +573,8 @@ namespace ASBO.Slice
             // the barrier and the pay machine at the way in
             a.detail.Box(yellow, V(ox1 - 0.5f, 0f, -1.4f), V(ox1 - 0.2f, 1.05f, -1.1f));
             for (int i = 0; i < 6; i++) a.detail.Box(i % 2 == 0 ? white : red, V(ox0 + 0.4f + i * 0.95f, 0.92f, -1.29f), V(ox0 + 1.35f + i * 0.95f, 1.02f, -1.21f));
-            a.detail.Box(steel, V(ox1 + 0.4f, 0f, 0.2f), V(ox1 + 1.0f, 1.6f, 0.6f)); a.detail.Box(glass, V(ox1 + 0.45f, 1.0f, 0.61f), V(ox1 + 0.95f, 1.4f, 0.62f));
+            if (StoreKit.Place(StoreKit.Holder(a.root), "parking_machine", a.f * Matrix4x4.Translate(V(ox1 + 0.7f, 0f, 0.4f)), new Vector3(1.0f, 1.8f, 0.5f), null) == null)
+            { a.detail.Box(steel, V(ox1 + 0.4f, 0f, 0.2f), V(ox1 + 1.0f, 1.6f, 0.6f)); a.detail.Box(glass, V(ox1 + 0.45f, 1.0f, 0.61f), V(ox1 + 0.95f, 1.4f, 0.62f)); }
             a.Solid(V(ox1 + 0.4f, 0f, 0.2f), V(ox1 + 1.0f, 1.6f, 0.6f));
             SignQuad(k, Bld.SignCell(5), V((ox0 + ox1) * 0.5f, oy + 0.45f, 0.03f), Vector3.forward, 4.2f, 0.7f);
             SignQuad(k, Bld.SignCell(4), V(L * 0.55f, 10.3f, 0.04f), Vector3.forward, 11f, 1.83f);

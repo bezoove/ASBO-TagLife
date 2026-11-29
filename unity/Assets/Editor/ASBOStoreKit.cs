@@ -159,6 +159,10 @@ namespace ASBO.EditorTools
             ("workbench", "Simple Garage/Prefabs/Table.prefab", 0, 0), ("drill_press", "Simple Garage/Prefabs/Drilling machine.prefab", 0, 0), ("tool_locker", "Simple Garage/Prefabs/Opened locker.prefab", 0, 0),
             ("garden_chair", "Summer Open-Air Table And Chair v1.1/Prefabs/Summer Open-Air Chair Plastic.prefab", 0, 0),
             ("garden_table", "Summer Open-Air Table And Chair v1.1/Prefabs/Summer Open-Air Table Round Plastic.prefab", 0, 0),
+            ("picture", "Pictures/Prefab/Picture(1).prefab", 0, 0), ("picture", "Pictures/Prefab/Picture(2).prefab", 0, 0), ("piano", "Piano/piano.prefab", 0, 0),
+            ("door_leaf", "JJ_InteriorDoorPack_V1/Prefabs/jj_door_1_white.prefab", 0, 0), ("door_leaf", "JJ_InteriorDoorPack_V1/Prefabs/jj_door_2_white.prefab", 0, 0),
+            ("door_leaf", "JJ_InteriorDoorPack_V1/Prefabs/jj_door_3_white.prefab", 0, 0), ("door_leaf", "JJ_InteriorDoorPack_V1/Prefabs/jj_door_4_white.prefab", 0, 0),
+            ("door_leaf", "JJ_InteriorDoorPack_V1/Prefabs/jj_door_1_white_weathered.prefab", 0, 0), ("door_leaf", "JJ_InteriorDoorPack_V1/Prefabs/jj_door_2_white_weathered.prefab", 0, 0),
             ("barrel", "Barrels/Barrel1_LOD.prefab", 0, 0), ("box", "Cardboard Box (Rigged)/Prefabs/Cardboard Box (Opened).prefab", 0, 0), ("bread", "Baked Bread and Pastry/Prefabs/SM_Bread_03.prefab", 0, 0),
         };
 

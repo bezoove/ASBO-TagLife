@@ -212,6 +212,7 @@ namespace ASBO.Slice
             /// <summary>One item of stock, shaped like what it is (a box, a tin, a bottle, a jar, a packet, a jug), in its own colour.</summary>
             void Goods(int fill, int seed, float x, float y, float z, float w, float h, float d)
             {
+                if (fill >= 300 && Store("bread", new Vector3(Mathf.Max(0.14f, w * 1.3f), 0.2f, Mathf.Max(0.2f, d)), x, y, z, (seed % 2) * 90f + (seed % 7) * 5f)) return; // the bakery's loaves
                 int k = (seed * 7 + fill * 3) % GoodsKinds.Length; if (k < 0) k += GoodsKinds.Length;
                 var label = GoodsMat(seed + fill); var cap = (seed & 1) == 0 ? Gloss(Color.white) : GoodsMat(seed + 3);
                 System.Func<string, Material> m = sl => sl == "label" ? label : sl == "cap" ? cap : Common(sl);
@@ -428,7 +429,7 @@ namespace ASBO.Slice
                             Put(r, 'L', 0.62f, 0.62f, 1.9f, () => Fx("drinks_fridge", sl => sl == "glass" ? CotMats.glassClear : sl == "body" ? Flat(body, 0.5f) : sl == "can" ? GoodsMat(rng.Next(10)) : Common(sl), 0, 0, 0.31f), -1f, false, new Spot { kind = "fridge", label = "Open the drinks fridge", tag = "fridge" });
                             for (int t = 0; t < 2; t++) PutAt(r, R(inn.xMin + 1.0f, inn.xMax - 1.0f), R(1.0f, 2.4f), 0.75f, 0.75f, 0.76f, () => { Fx("cafe_table", sl => sl == "top" ? Flat(new Color(0.88f, 0.88f, 0.86f), 0.6f) : Common(sl), 0, 0, 0); furn.Push(new Vector3(0, 0, -0.55f), 0f); ChairDraw(body); furn.Pop(); furn.Push(new Vector3(0, 0, 0.55f), 180f); ChairDraw(body); furn.Pop(); }, 'F', false, new Spot { kind = "sit", label = "Sit down", tag = "chair", seat = 0.46f });
                         }
-                        if (kind == "bakery") for (int i = 0; i < 2; i++) Put(r, 'L', 1.2f, 0.5f, 1.6f, () => ShelfUnit(1.2f, 0.5f, 1.6f, 30 + i, false, 0.5f), -1f, false, new Spot { kind = "rummage", label = "Go through the display", tag = "stock" });
+                        if (kind == "bakery") for (int i = 0; i < 2; i++) Put(r, 'L', 1.2f, 0.5f, 1.6f, () => ShelfUnit(1.2f, 0.5f, 1.6f, 300 + i, false, 0.6f), -1f, false, new Spot { kind = "rummage", label = "Go through the display", tag = "stock" });
                         break;
                     case "bookie":
                         Counter(r, ct, cl, body, "bookie", true);
