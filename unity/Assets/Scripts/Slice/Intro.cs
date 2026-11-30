@@ -16,7 +16,7 @@ namespace ASBO.Slice
     public class Intro : MonoBehaviour
     {
         public static Intro I; public static bool Running => I != null;
-        const string Key = "asbo.intro";
+        const string Key = "asbo.intro.v2"; // v2: the rebuilt intro plays once more for anyone who saw the first
         static readonly Vector3 O = new Vector3(0f, 0f, -1400f);           // the sets, far out of sight of the town
         static readonly Vector3 Room = O + new Vector3(60f, 0f, 0f), Stair = O + new Vector3(120f, 0f, 0f);
         static readonly Vector3 Chippy = new Vector3(-80.5f, 0f, -22.4f);   // the Golden Dragon (north parade), front at z -22.4
