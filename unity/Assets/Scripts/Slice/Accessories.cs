@@ -69,6 +69,7 @@ namespace ASBO.Slice
                 go.transform.SetPositionAndRotation(at, rot); go.transform.localScale = Vector3.one * sc;
                 go.transform.SetParent(bone, true);
                 go.layer = bone.gameObject.layer;
+                var smr = d.GetComponentInChildren<SkinnedMeshRenderer>(); if (smr != null && smr.forceRenderingOff) foreach (var mr in go.GetComponentsInChildren<Renderer>()) mr.forceRenderingOff = true; // first person: stays hidden
             }
         }
     }

@@ -23,8 +23,11 @@ namespace ASBO.Slice
             public Material outside;
             /// <summary>Side walls nobody sees from the other side (another flat or the lift shaft): no outside skin.</summary>
             public bool bareL, bareR;
-            /// <summary>Out: where the front door ended up (u).</summary>
+            /// <summary>Out: where the front door ended up (u). In for a twin flat (where the landing meets it).</summary>
             public float doorU;
+            /// <summary>One of two flats a floor, each right across the block: front and back walls both outside (winsS on the 'L'
+            /// side at u = 0, winsS2 on the 'R' side at u = W), the far wall the block's end (winsB), the front door at doorU.</summary>
+            public bool twin; public List<Vector4> winsS2 = new List<Vector4>();
             /// <summary>The front door's leaf faces this tag ("front").</summary>
             public bool ground;
             // ---- one storey of a two-storey terraced house: the front (d = 0) is outside too, a stair up the hall
@@ -98,8 +101,44 @@ namespace ASBO.Slice
             }
         }
 
+        /// <summary>
+        /// A twin flat (two a floor, each right along one side of the block: u runs the block's length, d from the core wall out to
+        /// the gable). The living room takes one end, full width, with windows on two sides; the main bedroom the other end; between
+        /// them a wide hall runs along the core wall from the front door, with the kitchen, the bathroom and the second bedroom off it.
+        /// </summary>
+        void TwinLayout()
+        {
+            const int L = 0;
+            float Wi = U1 - U0, Di = D1 - D0, hallW = Mathf.Clamp(Di * 0.24f, 1.2f, 1.45f);
+            float lu = U0 + Mathf.Clamp(Wi * 0.31f, 4.6f, 6.2f);          // living room: U0 .. lu
+            float bu = U1 - Mathf.Clamp(Wi * 0.24f, 3.6f, 4.6f);          // main bedroom: bu .. U1
+            float hd = D0 + hallW;                                         // the hall: lu .. bu, D0 .. hd
+            fs.doorU = Mathf.Clamp(fs.doorU, lu + 0.7f, bu - 0.7f);
+            // the rooms off the hall, in a row along the gable side: kitchen next to the living room, then the bathroom, then bedroom two
+            float mid = bu - lu, kw = Mathf.Clamp(mid * 0.38f, 2.6f, 3.6f), bw = Mathf.Clamp(mid * 0.25f, 1.9f, 2.4f);
+            float k1 = lu + kw, b1 = k1 + bw;
+            AddRoom(L, "lounge", U0, lu, D0, D1);
+            AddRoom(L, "bed", bu, U1, D0, D1);
+            var hall = AddRoom(L, "hall", lu, bu, D0, hd); hall.use = "passage";
+            var kit = AddRoom(L, "kitchen", lu, k1, hd, D1); kit.use = "diner";
+            AddRoom(L, "bath", k1, b1, hd, D1);
+            AddRoom(L, "bed", b1, bu, hd, D1);
+            // the end walls of the hall (living room and main bedroom doors), the hall's long side (kitchen, bathroom, bedroom two doors)
+            var wl = AddWall(L, 'd', lu, D0, D1); Gap(wl, D0 + hallW * 0.5f, 0.86f, Chance(0.75));
+            var wb = AddWall(L, 'd', bu, D0, D1); Gap(wb, D0 + hallW * 0.5f, 0.82f);
+            var wh = AddWall(L, 'u', hd, lu, bu);
+            Gap(wh, Mathf.Clamp(lu + 0.75f, lu + 0.55f, k1 - 0.5f), 0.82f, Chance(0.6));
+            Gap(wh, (k1 + b1) * 0.5f, 0.76f);
+            Gap(wh, Mathf.Clamp(b1 + 0.7f, b1 + 0.5f, bu - 0.5f), 0.82f);
+            AddWall(L, 'd', k1, hd, D1); AddWall(L, 'd', b1, hd, D1);
+            // the front wall with the door (the landing side); both ends and the gable are outside (FlatOuter)
+            var wf = AddWall(L, 'u', D0 * 0.5f, 0f, W, D0); Gap(wf, fs.doorU, 0.92f, true, "front");
+            flatVariant = "twin";
+        }
+
         void FlatLayout()
         {
+            if (fs.twin) { TwinLayout(); return; }
             const int L = 0;
             float Wi = U1 - U0, Di = D1 - D0;
             char ext = fs.extSide != '\0' ? fs.extSide : (rng.Next(2) == 0 ? 'L' : 'R');
@@ -216,6 +255,7 @@ namespace ASBO.Slice
         {
             if (fs.house) { OuterSide('F', fs.winsF, fs.doorsF); OuterSide('B', fs.winsB, fs.doorsB); return; }
             OuterSide('B', fs.winsB);
+            if (fs.twin) { OuterSide('L', fs.winsS); OuterSide('R', fs.winsS2); return; }
             if (fs.extSide == 'L' || fs.extSide == 'R') OuterSide(fs.extSide, fs.winsS);
         }
 
@@ -277,7 +317,7 @@ namespace ASBO.Slice
             foreach (var h in doorHoles)
             {
                 float uc = (h.x + h.y) * 0.5f, mid = (tA + tB) * 0.5f; bool front = side == 'F';
-                var dleaf = PropDoor.Make(root, front ? "door_steel" : "door", P(uc, Y[0], mid) - root.localPosition, 0f, front ? "front" : "back");
+                var dleaf = PropDoor.Make(root, front ? "door_steel" : "door", P(uc, Y[0], mid) - root.localPosition, 0f, front ? "front" : "back", h.y - h.x - 0.01f, h.w - h.z - 0.02f);
                 if (dleaf != null) dleaf.into = Into('u', mid, uc, 0, true);
                 if (dleaf != null) { doors.Add(new Door { lv = 0, axis = 'u', at = mid, c = uc, leaf = dleaf, tag = front ? "front" : "back" }); home.doors.Add(new Home.DoorRec { door = dleaf, tag = front ? "front" : "back", lv = 0, tier = front ? H.doorTier : (rng.NextDouble() < 0.4 ? 0 : 1) }); }
                 float din = front ? D0 : D1, k = 0.05f, t = 0.14f;

@@ -151,6 +151,98 @@ namespace ASBO.Slice
         }
 
         /// <summary>Door swing test: every door that knows its way in, and every outside door, checked to open towards its property.</summary>
+        /// <summary>
+        /// Inside doors: open, does the leaf end up in the room or out in the hall? Measured from the walls themselves: the narrower
+        /// way across (rays both ways along each axis) where the leaf lands against the other side of the door. A hall is narrow.
+        /// </summary>
+        public static void DoorRooms()
+        {
+            var cols = new System.Collections.Generic.List<Collider>(); foreach (var d in PropDoor.All) if (d != null) foreach (var c in d.GetComponentsInChildren<Collider>()) if (c.enabled) { c.enabled = false; cols.Add(c); }
+            Physics.SyncTransforms();
+            float Span(Vector3 p)
+            {
+                float R(Vector3 dir) => Physics.Raycast(p, dir, out var h, 12f, ~0, QueryTriggerInteraction.Ignore) ? h.distance : 12f;
+                return Mathf.Min(R(Vector3.right) + R(Vector3.left), R(Vector3.forward) + R(Vector3.back));
+            }
+            int n = 0, wrong = 0, both = 0; var bad = new System.Collections.Generic.List<string>();
+            foreach (var d in PropDoor.All)
+            {
+                if (d == null || d.id != "door" || d.lockTag == "front" || d.lockTag == "back" || d.lockTag == "shopfront" || d.lockTag == "exit") continue;
+                Vector3 p = d.transform.position; Vector3 lc = d.OpenLeafCentre(); Vector3 f = d.transform.forward; f.y = 0f; f.Normalize();
+                float side = Mathf.Sign(Vector3.Dot(lc - p, f)); Vector3 c = d.leaf != null ? d.leaf.position : p; c.y = p.y + 1.2f;
+                float sIn = Span(c + f * side * 0.9f), sOut = Span(c - f * side * 0.9f); n++;
+                if (sIn < 1.7f && sOut > 2.1f)
+                {
+                    wrong++;
+                    string RoomAt(Vector3 w)
+                    {
+                        foreach (var h in Home.All) { if (h == null) continue; bool mine = false; foreach (var r in h.doors) if (r.door == d) mine = true; if (!mine) continue;
+                            var l = h.transform.InverseTransformPoint(w);
+                            foreach (var r in h.rooms) if (Mathf.Abs(l.x - r.centre.x) <= (r.u1 - r.u0) * 0.5f && Mathf.Abs(l.z - r.centre.z) <= (r.d1 - r.d0) * 0.5f && Mathf.Abs(l.y - r.centre.y) < 2.2f) return r.type + (string.IsNullOrEmpty(r.use) ? "" : "/" + r.use);
+                            return "none"; }
+                        return "?";
+                    }
+                    if (bad.Count < 12) bad.Add($"{d.transform.parent?.name} in {sIn:0.0} {RoomAt(c + f * side * 0.9f)} out {sOut:0.0} {RoomAt(c - f * side * 0.9f)}");
+                }
+                else if (sIn < 1.7f && sOut < 1.7f) both++;
+            }
+            foreach (var c in cols) if (c != null) c.enabled = true;
+            Debug.Log($"[ASBO] doorrooms: inside doors opening into a hall instead of the room: {wrong}/{n} (hall both sides {both}) [{string.Join(" | ", bad)}]");
+        }
+
+        /// <summary>Inside doors close up, shut and open, from the hall side (Shots/views/door_N_shut/open): do they fill their frames, which way do they go.</summary>
+        public static void DoorLook(string block) { new GameObject("DoorLook").AddComponent<RunDoorLook>().block = block; }
+        class RunDoorLook : MonoBehaviour
+        {
+            public string block;
+            IEnumerator Start()
+            {
+                TowerInterior ti = null; foreach (var t in TowerInterior.All) if (t != null && t.block.Replace(" ", "-") == block) ti = t;
+                if (ti == null) { Destroy(gameObject); yield break; }
+                ti.BuildForTest(2); yield return null;
+                int n = 0;
+                var ds = new System.Collections.Generic.List<PropDoor>();
+                foreach (var h in Home.All) if (h != null && h != ti.core && h.transform.IsChildOf(ti.transform)) foreach (var r in h.doors) if (r.door != null && r.door.id == "door" && r.tag != "front") ds.Add(r.door);
+                Debug.Log($"[ASBO] doorlook: {ds.Count} inside doors");
+                foreach (var d in ds)
+                {
+                    if (n >= 4) break;
+                    Vector3 p = d.transform.position, f = d.transform.forward; f.y = 0f; f.Normalize();
+                    Vector3 lc = d.OpenLeafCentre(); float side = Mathf.Sign(Vector3.Dot(lc - p, f)); Vector3 mid = d.leaf != null ? d.leaf.position : p; mid.y = p.y + 1.1f;
+                    Vector3 c = mid - f * side * 1.9f + Vector3.up * 0.4f; // stood on the side it opens away from
+                    var pc = FindFirstObjectByType<PlayerCtl>(); pc.Teleport(new Vector3(c.x, p.y + 0.05f, c.z), 0f, 8f);
+                    foreach (var r in pc.GetComponentsInChildren<Renderer>()) r.forceRenderingOff = true;
+                    yield return new WaitForSeconds(1.5f);
+                    { var rs = d.GetComponentsInChildren<Renderer>(true); var fit = d.leaf != null ? d.leaf.Find("Fit") : null; string info = ""; foreach (var r in rs) info += $"{r.name}:{r.enabled}/{r.gameObject.activeInHierarchy}/{r.bounds.size.x:0.00}x{r.bounds.size.y:0.00}@{(r.bounds.center - mid):F2} "; Debug.Log($"[ASBO] doorlook {n}: open {d.open} leafScale {d.leaf?.localScale} fit {(fit != null ? fit.localScale.ToString() : "none")} | {info}"); }
+                    DebugCmd.ShotAt(c.x, c.y, c.z, mid.x, mid.y, mid.z, $"door_{n}_shut");
+                    d.Toggle(c); yield return new WaitForSeconds(1.2f);
+                    DebugCmd.ShotAt(c.x, c.y, c.z, mid.x, mid.y, mid.z, $"door_{n}_open"); d.Toggle(c); yield return new WaitForSeconds(0.2f); n++;
+                }
+                Destroy(gameObject);
+            }
+        }
+
+        /// <summary>A plan view of a tower floor: an orthographic camera just under the ceiling looking down (Shots/views/plan_block_f).</summary>
+        public static void TowerPlan(string block, int floor)
+        {
+            foreach (var ti in TowerInterior.All)
+            {
+                if (ti == null || ti.block.Replace(" ", "-") != block) continue;
+                ti.BuildForTest(floor); Physics.SyncTransforms();
+                var tr = ti.transform; float y = ti.Yf(floor) + 2.0f; Vector3 c = tr.TransformPoint(new Vector3(ti.W * 0.5f, y, ti.D * 0.5f));
+                var cg = new GameObject("PlanCam"); var cam = cg.AddComponent<Camera>(); cam.orthographic = true; cam.orthographicSize = Mathf.Max(ti.W, ti.D) * 0.55f; cam.nearClipPlane = 0.05f; cam.farClipPlane = 6f;
+                cam.transform.position = c; cam.transform.rotation = Quaternion.LookRotation(Vector3.down, tr.forward);
+                var rt = new RenderTexture(1200, 1200, 24); cam.targetTexture = rt; cam.Render();
+                RenderTexture.active = rt; var tex = new Texture2D(1200, 1200, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, 1200, 1200), 0, 0); tex.Apply(); RenderTexture.active = null;
+                string dir = System.IO.Path.GetFullPath(Application.dataPath + "/../Shots/views"); System.IO.Directory.CreateDirectory(dir);
+                System.IO.File.WriteAllBytes($"{dir}/plan_{block}_{floor}.png", tex.EncodeToPNG());
+                cam.targetTexture = null; Object.Destroy(rt); Object.Destroy(cg);
+                foreach (var h in ti.GetComponentsInChildren<Home>()) { if (h == ti.core || h.rooms.Count == 0) continue; var rs = new System.Collections.Generic.List<string>(); foreach (var r in h.rooms) rs.Add($"{r.type}{(r.u1 - r.u0):0.0}x{(r.d1 - r.d0):0.0}"); Debug.Log($"[ASBO] plan {h.label} {h.variant}: {string.Join(", ", rs)}"); }
+                Debug.Log($"[ASBO] plan {block} floor {floor} (W {ti.W:0.0} D {ti.D:0.0})"); return;
+            }
+            Debug.Log("[ASBO] plan: no block " + block);
+        }
+
         public static void DoorSwing()
         {
             int all = 0, set = 0, outside = 0, wrong = 0; var bad = new System.Collections.Generic.List<string>(); var byTag = new System.Collections.Generic.Dictionary<string, int>();
@@ -162,10 +254,16 @@ namespace ASBO.Slice
                 {
                     if (r.door == null || !(r.tag == "front" || r.tag == "back" || r.tag == "shopfront")) continue; outside++;
                     Vector3 p = r.door.transform.position, f = r.door.transform.forward; f.y = 0f; f.Normalize();
-                    float dIn = (p + f * r.door.into * 1.2f - h.WCentre).WithY(0f).sqrMagnitude, dOut = (p - f * r.door.into * 1.2f - h.WCentre).WithY(0f).sqrMagnitude;
+                    // where the leaf actually ends up when it's opened, against the middle of the property
+                    Vector3 lc = r.door.OpenLeafCentre(), shut = p;
+                    float dIn = (lc - h.WCentre).WithY(0f).sqrMagnitude, dOut = (shut - (lc - shut) - h.WCentre).WithY(0f).sqrMagnitude;
                     if (r.door.into == 0 || dIn >= dOut) { wrong++; if (bad.Count < 10) bad.Add($"{h.name}:{r.tag} into {r.door.into}"); }
                 }
             }
+            // every door with a known inside: does the open leaf land on that side?
+            int checkedAll = 0, swingWrong = 0;
+            foreach (var d in PropDoor.All) { if (d == null || d.into == 0 || d.id == "vault_door") continue; checkedAll++; Vector3 f = d.transform.forward; f.y = 0f; if (Vector3.Dot((d.OpenLeafCentre() - d.transform.position).WithY(0f), f * d.into) <= 0f) swingWrong++; }
+            Debug.Log($"[ASBO] doorswing: open leaf on the wrong side of its door: {swingWrong}/{checkedAll}");
             var tags = new System.Collections.Generic.List<string>(); foreach (var kv in byTag) tags.Add(kv.Key + " " + kv.Value);
             Debug.Log($"[ASBO] doorswing: {set}/{all} doors know their way in (unset: {string.Join(", ", tags)}); outside doors opening the wrong way: {wrong}/{outside} [{string.Join(" | ", bad)}]");
         }
@@ -660,21 +758,23 @@ namespace ASBO.Slice
             }
         }
 
-        /// <summary>The intro: cards, the desk, the gate, the crew pick. Shots/in_*.</summary>
+        /// <summary>The intro, at double speed: a picture every few seconds with the part it's on (Shots/in_N_part).</summary>
         public static void IntroShots() { new GameObject("IntroShots").AddComponent<RunIntro>(); }
         class RunIntro : MonoBehaviour
         {
             IEnumerator Start()
             {
                 yield return new WaitForSeconds(1f);
-                Intro.Begin(); yield return new WaitForSeconds(2.5f); DebugCmd.Shot("in_0_cards");
-                var it = Intro.I; var tp = typeof(Intro); var F = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-                yield return new WaitForSeconds(4f); DebugCmd.Shot("in_1_desk");
-                tp.GetMethod("Next", F).Invoke(it, new object[] { 2, tp.GetField("Gate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null), "", 0.5f });
-                yield return new WaitForSeconds(2.5f); DebugCmd.Shot("in_2_gate");
-                tp.GetField("stage", F).SetValue(it, 3); tp.GetField("fadeTo", F).SetValue(it, 0.6f);
-                yield return new WaitForSeconds(2f); DebugCmd.Shot("in_3_crews");
-                Destroy(it.gameObject); Intro.Reset(); Destroy(gameObject);
+                Intro.Begin(); Time.timeScale = 2f; int n = 0; float t0 = Time.realtimeSinceStartup; string last = "";
+                while (Intro.I != null && Time.realtimeSinceStartup - t0 < 110f)
+                {
+                    yield return new WaitForSecondsRealtime(2.2f);
+                    if (Intro.I == null) break;
+                    if (LookEditor.I != null) { yield return new WaitForSecondsRealtime(1.5f); DebugCmd.Shot($"in_{n++:00}_change"); var ed = LookEditor.I; var cb = ed.onDone; Destroy(ed.gameObject); cb?.Invoke(); continue; }
+                    string part = Intro.I.Part; DebugCmd.Shot($"in_{n++:00}_{part}"); if (part != last) { Debug.Log($"[ASBO] intro part {part} at {Time.realtimeSinceStartup - t0:0}s"); last = part; }
+                    if (part == "crews") { yield return new WaitForSecondsRealtime(1f); var fi = typeof(Intro).GetMethod("Finish", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); fi.Invoke(Intro.I, new object[] { -1 }); }
+                }
+                Time.timeScale = 1f; Intro.Reset(); Debug.Log($"[ASBO] intro done in {Time.realtimeSinceStartup - t0:0}s, {n} shots"); Destroy(gameObject);
             }
         }
 

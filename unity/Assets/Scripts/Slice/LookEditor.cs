@@ -15,7 +15,7 @@ namespace ASBO.Slice
         public static LookEditor I; public static bool Open => I != null;
         public System.Action onDone; public string title = "Your look";
         PlayerCtl pc; DynamicCharacterAvatar dca; PlayerLook L; int tab; Vector2 scroll; GUIStyle bt, btOn, lab, head, small, sw, sl, th; Texture2D panel; bool busy;
-        static readonly string[] Tabs = { "Body", "Face", "Hair", "Skin", "Top", "Bottoms", "Shoes", "Extras" };
+        static readonly string[] Tabs = { "You", "Face", "Hair", "Skin", "Top", "Bottoms", "Shoes", "Extras" };
 
         public static LookEditor Show(string title = "Your look", System.Action done = null)
         {
@@ -46,7 +46,7 @@ namespace ASBO.Slice
             L.male = dca.activeRace != null && dca.activeRace.name != null && !dca.activeRace.name.ToLowerInvariant().Contains("female");
             L.slots.Clear(); L.recipes.Clear();
             foreach (var kv in dca.WardrobeRecipes) if (kv.Value != null) L.Wear(kv.Key, kv.Value.name);
-            var dna = dca.GetDNA(); foreach (var k in FaceKeys.Concat(BodyKeys).Select(x => x.key)) if (dna.TryGetValue(k, out var s)) L.SetDna(k, s.Get());
+            var dna = dca.GetDNA(); foreach (var k in FaceKeys.Select(x => x.key)) if (dna.TryGetValue(k, out var s)) L.SetDna(k, Mathf.Clamp(s.Get(), PlayerLook.FaceMin, PlayerLook.FaceMax));
         }
 
         void Update()
@@ -82,8 +82,9 @@ namespace ASBO.Slice
         void Wear(string slot, UMAWardrobeRecipe r)
         {
             if (dca == null) return;
-            if (r == null) dca.ClearSlot(slot); else dca.SetSlot(r);
             L.Wear(slot, r != null ? r.name : "");
+            if (slot == "Hair" && L.Hat) { World.Toast("Take the hat off to see the hair.", 1); return; }
+            if (r == null) dca.ClearSlot(slot); else dca.SetSlot(r);
             // the garment's colour carries over to the new one (or goes, if the new one can't take it)
             dca.BuildCharacter(true); busy = true; Invoke(nameof(NotBusy), 0.6f);
         }
@@ -103,6 +104,7 @@ namespace ASBO.Slice
         }
         void Acc(string id)
         {
+            bool hatWas = L.Hat;
             int at = L.acc.FindIndex(x => x.Split(':')[0] == id);
             if (at >= 0)
             {
@@ -112,7 +114,13 @@ namespace ASBO.Slice
                 if (coloured && ci + 1 < Accessories.Colours.Length) L.acc[at] = id + ":" + (ci + 1); else L.acc.RemoveAt(at);
             }
             else { var clash = Accessories.Clash(id); if (clash != null) L.acc.RemoveAll(x => x.Split(':')[0] == clash); L.acc.Add(id + ":0"); }
-            Accessories.Apply(D, L.acc);
+            // a hat goes over the hair: the hair comes off while it's on, and back when it comes off
+            if (hatWas != L.Hat && dca != null)
+            {
+                if (L.Hat) dca.ClearSlot("Hair"); else { var h = L.Wearing("Hair"); if (!string.IsNullOrEmpty(h)) dca.SetSlot("Hair", h); }
+                dca.BuildCharacter(true); // the accessories go back on when it's rebuilt
+            }
+            else Accessories.Apply(D, L.acc);
         }
         void SetSex(bool male)
         {
@@ -129,9 +137,9 @@ namespace ASBO.Slice
         void Randomise()
         {
             var r = new System.Random(); float R() => (float)r.NextDouble();
-            foreach (var k in FaceKeys) Dna(k.key, 0.3f + R() * 0.4f);
+            foreach (var k in FaceKeys) Dna(k.key, 0.38f + R() * 0.24f);
             Skin(SkinCols[r.Next(SkinCols.Length)]); Hair(HairCols[r.Next(10)]); Eyes(EyeCols[r.Next(EyeCols.Length)]);
-            foreach (var slot in new[] { "Hair", "Chest", "Legs", "Feet" }) { var o = Options(slot); if (o.Count > 0) { var pick = o[r.Next(o.Count)]; if (dca != null) dca.SetSlot(pick); L.Wear(slot, pick.name); } }
+            foreach (var slot in new[] { "Hair", "Chest", "Legs", "Feet" }) { var o = Options(slot); if (o.Count > 0) { var pick = o[r.Next(o.Count)]; if (dca != null && !(slot == "Hair" && L.Hat)) dca.SetSlot(pick); L.Wear(slot, pick.name); } }
             if (dca != null) dca.BuildCharacter(true);
         }
 
@@ -163,7 +171,7 @@ namespace ASBO.Slice
             {
                 case 0:
                     GUILayout.BeginHorizontal(); if (GUILayout.Button("Male", L.male ? btOn : bt, GUILayout.Height(rowH))) SetSex(true); if (GUILayout.Button("Female", !L.male ? btOn : bt, GUILayout.Height(rowH))) SetSex(false); GUILayout.EndHorizontal();
-                    foreach (var k in BodyKeys) Slider(k.key, k.label);
+                    GUILayout.Space(20); GUILayout.Label("Pick who you are, then work through the tabs: face, hair, skin and eyes, clothes and extras.", small);
                     break;
                 case 1:
                     foreach (var k in FaceKeys) { if (k.key == "noseBroken" && !L.male) continue; Slider(k.key, k.label); }
@@ -199,7 +207,7 @@ namespace ASBO.Slice
         void Slider(string key, string label)
         {
             GUILayout.Label(label, lab);
-            float v = L.Dna(key), nv = GUILayout.HorizontalSlider(v, 0f, 1f, sl, th, GUILayout.Height(44));
+            float v = L.Dna(key), nv = GUILayout.HorizontalSlider(v, PlayerLook.FaceMin, PlayerLook.FaceMax, sl, th, GUILayout.Height(44));
             if (Mathf.Abs(nv - v) > 0.004f) Dna(key, nv);
             GUILayout.Space(10);
         }

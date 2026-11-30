@@ -31,6 +31,9 @@ namespace ASBO.Slice
         /// <summary>Lift towers: two roomy flats a floor (the whole back, split in two), the front strips either side of the core as the
         /// floor's drying room and residents' store, instead of four flats with two pokey ones at the front.</summary>
         bool TwoFlats => lifts && !offices;
+        /// <summary>Upper floors of a two-flat block: each flat takes a whole side of the block, front to back, its door on the landing
+        /// between the lifts and the stair (when the block's deep and wide enough for it).</summary>
+        bool Twin(int f) => TwoFlats && f > 0 && D - 0.24f >= 13.8f && cx0 - xL >= 4.8f && xR - cx1 >= 4.8f;
         public static void Worst(string reset) { Debug.Log($"[ASBO] worst build step: {WorstJobMs:0.0} ms ({WorstJob}), pinch check {(HomeBuilder.PinchCheck ? "on" : "off")}"); if (reset == "reset") WorstJobMs = 0f; }
         /// <summary>Perf test: walk up to a block as a player would and let its floors stream in; the worst frame's build time.</summary>
         public static void Stream(string key) { var r = new GameObject("TowerStream").AddComponent<StreamRun>(); r.key = key; }
@@ -156,7 +159,7 @@ namespace ASBO.Slice
         }
 
         // ================================================================== streaming
-        class Job { public float xa, xb, za, zb; public bool front; public char ext; public bool bareL, bareR; public int idx; public string kind; }
+        class Job { public float xa, xb, za, zb; public bool front; public char ext; public bool bareL, bareR; public int idx; public string kind; public int twin; }
         class Floor { public int f; public GameObject go; public List<Job> jobs = new List<Job>(); public int next; public bool done; }
         readonly Dictionary<int, Floor> floors = new Dictionary<int, Floor>();
         readonly HashSet<int> want = new HashSet<int>();
@@ -188,7 +191,7 @@ namespace ASBO.Slice
             // one plain light in the corridor of the floor you're on
             if (hallLight == null) { var g = new GameObject("TowerHallLight"); g.transform.SetParent(transform, false); hallLight = g.AddComponent<Light>(); hallLight.type = LightType.Point; hallLight.shadows = LightShadows.None; hallLight.range = 10f; hallLight.color = new Color(0.9f, 0.95f, 1f); }
             hallLight.enabled = inside;
-            hallLight.transform.localPosition = new Vector3((xL + xR) * 0.5f, Yf(level) + Hf(level) - 0.6f, (zm + zc1) * 0.5f); hallLight.intensity = 1.3f;
+            hallLight.transform.localPosition = new Vector3(Twin(level) ? (cx0 + cx1) * 0.5f : (xL + xR) * 0.5f, Yf(level) + Hf(level) - 0.6f, (zm + zc1) * 0.5f); hallLight.intensity = 1.3f;
         }
 
         void Step()
@@ -262,6 +265,15 @@ namespace ASBO.Slice
                 (xL, cx0, 0f, zm, true, 'L', false, lifts), (cx1, xR, 0f, zm, true, 'R', false, false),
                 (xL, splitX, zc1, D, false, 'R', true, false), (splitX, xR, zc1, D, false, 'L', false, true),
             };
+            if (Twin(f))
+            {
+                // two flats right across the block, one each side of the core, and the residents' drying room behind the landing
+                fl.jobs.Add(new Job { xa = xL, xb = cx0, za = 0f, zb = D, idx = 0, kind = "flat", twin = -1 });
+                fl.jobs.Add(new Job { xa = cx1, xb = xR, za = 0f, zb = D, idx = 1, kind = "flat", twin = 1 });
+                fl.jobs.Add(new Job { xa = cx0, xb = cx1, za = zc1, zb = D, front = false, ext = 'L', idx = 2, kind = cx1 - cx0 < 2f ? "duct" : "drying" });
+                try { CoreFloor(fl); } catch (System.Exception e) { Debug.LogException(e); }
+                return fl;
+            }
             for (int i = 0; i < 4; i++)
             {
                 var s = spans[i]; float wd = s.xb - s.xa;
@@ -294,8 +306,9 @@ namespace ASBO.Slice
                 if (ceiling) k.Quad(ceilM, new Vector3(x0, ch, z0), new Vector3(x1, ch, z0), new Vector3(x1, ch, z1), new Vector3(x0, ch, z1), Vector3.down);
             }
             var rng = new System.Random(seed * 131 + f * 17);
+            bool twin = Twin(f); float lx0 = twin ? cx0 : xL, lx1 = twin ? cx1 : xR; // the corridor: just the landing between the flats on a twin floor
             // floors
-            Plate(xL, xR, zm, zc1);
+            Plate(lx0, lx1, zm, zc1);
             Plate(sx0, sx1, zL, zm);
             Plate(NookX, sx0, NookZ, zm);
             if (f == 0) { Plate(cx0, sx0, lobbyZ, NookZ); Plate(sx0, sx1, zH0, zL, false); }
@@ -332,11 +345,10 @@ namespace ASBO.Slice
                 Bx(dk, black, cx0 + 3.35f, cx0 + 3.85f, ft + 0.85f, ft + 1.15f, zm - 1.6f, zm - 1.59f);
             }
             // corridor ends (with a window if the outside has one there)
-            EndWall(k, dk, cols, f, xL, 1f, H, wallM);
-            EndWall(k, dk, cols, f, xR, -1f, H, wallM);
+            if (!twin) { EndWall(k, dk, cols, f, xL, 1f, H, wallM); EndWall(k, dk, cols, f, xR, -1f, H, wallM); }
             // lights: strips along the corridor, a bulkhead in the stairwell
-            int nl = Mathf.Max(2, Mathf.RoundToInt((xR - xL) / 4.5f));
-            for (int i = 0; i < nl; i++) { float x = Mathf.Lerp(xL + 1.5f, xR - 1.5f, nl == 1 ? 0.5f : i / (float)(nl - 1)); Bx(dk, glow, x - 0.55f, x + 0.55f, ch - 0.05f, ch, (zm + zc1) * 0.5f - 0.07f, (zm + zc1) * 0.5f + 0.07f); }
+            int nl = twin ? 1 : Mathf.Max(2, Mathf.RoundToInt((xR - xL) / 4.5f));
+            for (int i = 0; i < nl; i++) { float x = nl == 1 ? (lx0 + lx1) * 0.5f : Mathf.Lerp(xL + 1.5f, xR - 1.5f, i / (float)(nl - 1)); Bx(dk, glow, x - 0.55f, x + 0.55f, ch - 0.05f, ch, (zm + zc1) * 0.5f - 0.07f, (zm + zc1) * 0.5f + 0.07f); }
             Bx(dk, glow, sx0 + 0.3f, sx0 + 0.6f, ft + H * 0.5f + 1.9f, ft + H * 0.5f + 2.1f, zH0 + 0.0f, zH0 + 0.06f);
             Bx(dk, glow, (NookX + sx1) * 0.5f - 0.3f, (NookX + sx1) * 0.5f + 0.3f, ch - 0.05f, ch, (zL + zm) * 0.5f - 0.1f, (zL + zm) * 0.5f + 0.1f);
             // the stairs to the floor above
@@ -350,7 +362,7 @@ namespace ASBO.Slice
             }
             // a fire extinguisher by the lifts, a radiator in the corridor, graffiti
             if (lifts) dk.Cyl(TownMats.redPaint, new Vector3(cx0 + 3.0f + 0.2f, ft + 0.15f, f == 0 ? zm - 1.7f - 0.15f : zm + 0.12f), 0.08f, 0.55f, 10);
-            Bx(dk, HomeBuilder.Flat(new Color(0.92f, 0.92f, 0.9f), 0.5f), xL + 1.0f, xL + 2.0f, ft + 0.15f, ft + 0.7f, zc1 - 0.09f, zc1 - 0.02f);
+            if (!twin) Bx(dk, HomeBuilder.Flat(new Color(0.92f, 0.92f, 0.9f), 0.5f), xL + 1.0f, xL + 2.0f, ft + 0.15f, ft + 0.7f, zc1 - 0.09f, zc1 - 0.02f);
             if (TownMats.graffiti != null)
             {
                 int ng = rng.Next(4) + (f == 0 ? 2 : 0);
@@ -358,7 +370,7 @@ namespace ASBO.Slice
                 {
                     int cell = rng.Next(16); float cu = (cell % 4) * 0.25f, cv = 0.75f - (cell / 4) * 0.25f; float w = 0.9f + (float)rng.NextDouble() * 1.2f, h = w * 0.45f, y = ft + 0.4f + (float)rng.NextDouble() * 0.7f;
                     int where = rng.Next(3);
-                    if (where == 0) { float x = Mathf.Lerp(xL + 0.5f, xR - 0.5f - w, (float)rng.NextDouble()); float z = zc1 - 0.125f; Decal(dk, new Vector3(x, y, z), new Vector3(x + w, y, z), h, Vector3.back, cu, cv); }
+                    if (where == 0 && !twin) { float x = Mathf.Lerp(xL + 0.5f, xR - 0.5f - w, (float)rng.NextDouble()); float z = zc1 - 0.125f; Decal(dk, new Vector3(x, y, z), new Vector3(x + w, y, z), h, Vector3.back, cu, cv); }
                     else if (where == 1) { float z = Mathf.Lerp(zH0 + 0.3f, Mathf.Max(zH0 + 0.4f, zL - w - 0.2f), (float)rng.NextDouble()); float x = sx0 + 0.005f; Decal(dk, new Vector3(x, y + H * 0.4f, z + w), new Vector3(x, y + H * 0.4f, z), h, Vector3.right, cu, cv); }
                     else { float x = NookX + 0.02f; float z = NookZ + 0.05f; Decal(dk, new Vector3(x, y, z), new Vector3(x, y, z + Mathf.Min(w, 1.5f)), h, Vector3.right, cu, cv); }
                 }
@@ -368,7 +380,7 @@ namespace ASBO.Slice
             var dg = dk.Build("CoreDeco", fl.go.transform, false, ShadowCastingMode.Off); if (dg != null) dg.layer = Bld.DetailLayer;
             var cg = new GameObject("CoreSolids"); cg.transform.SetParent(fl.go.transform, false);
             foreach (var c in cols) { var b = cg.AddComponent<BoxCollider>(); b.center = c.c; b.size = new Vector3(Mathf.Max(0.02f, c.s.x), Mathf.Max(0.02f, c.s.y), Mathf.Max(0.02f, c.s.z)); }
-            var zr = new List<CRect> { new CRect(xL, xR, zm, zc1), new CRect(sx0 - 0.1f, sx1, zH0, zm), new CRect(cx0, sx0, NookZ, zm) };
+            var zr = new List<CRect> { new CRect(lx0, lx1, zm, zc1), new CRect(sx0 - 0.1f, sx1, zH0, zm), new CRect(cx0, sx0, NookZ, zm) };
             if (f == 0) zr.Add(new CRect(cx0, sx0, lobbyZ, zm));
             GameAudio.RegisterZone(fl.go.transform, zr, H);
         }
@@ -469,10 +481,34 @@ namespace ASBO.Slice
         {
             int f = fl.f; float wf = j.xb - j.xa, df = j.zb - j.za, y0 = Yf(f), H = Hf(f);
             var fr = new GameObject("Flat" + (j.idx + 1)).transform; fr.SetParent(fl.go.transform, false);
-            if (j.front) { fr.localPosition = new Vector3(j.xa, 0f, j.zb); fr.localRotation = Quaternion.identity; }
-            else { fr.localPosition = new Vector3(j.xb, 0f, j.za); fr.localRotation = Quaternion.Euler(0f, 180f, 0f); }
             var spec = new HomeBuilder.FlatSpec { outside = TownMats.lobbyWall, extSide = j.ext, bareL = j.bareL, bareR = j.bareR };
-            foreach (var w in wins)
+            if (j.twin != 0)
+            {
+                // the flat's front (d = 0) is its side of the core, u runs along the block's depth: the left one from the back (u = 0 at
+                // z = D) to the front, the right one from the front to the back; the door where the landing meets it
+                wf = D; df = j.twin < 0 ? cx0 - xL : xR - cx1; float landing = (zm + zc1) * 0.5f;
+                if (j.twin < 0) { fr.localPosition = new Vector3(cx0, 0f, D); fr.localRotation = Quaternion.Euler(0f, 90f, 0f); spec.doorU = D - landing; }
+                else { fr.localPosition = new Vector3(cx1, 0f, 0f); fr.localRotation = Quaternion.Euler(0f, -90f, 0f); spec.doorU = landing; }
+                spec.twin = true; spec.extSide = '\0';
+                foreach (var w in wins)
+                {
+                    if (w.y0 < y0 - 0.01f || w.y0 >= y0 + H - 0.01f) continue;
+                    float ya = w.y0 - y0, yb = w.y1 - y0;
+                    if (j.twin < 0)
+                    {
+                        if ((w.side == 'B' || w.side == 'F') && w.a1 > xL && w.a0 < cx0) (w.side == 'B' ? spec.winsS : spec.winsS2).Add(new Vector4(cx0 - w.a1, cx0 - w.a0, ya, yb));
+                        else if (w.side == 'L') spec.winsB.Add(new Vector4(D - w.a1, D - w.a0, ya, yb));
+                    }
+                    else
+                    {
+                        if ((w.side == 'F' || w.side == 'B') && w.a1 > cx1 && w.a0 < xR) (w.side == 'F' ? spec.winsS : spec.winsS2).Add(new Vector4(w.a0 - cx1, w.a1 - cx1, ya, yb));
+                        else if (w.side == 'R') spec.winsB.Add(new Vector4(w.a0, w.a1, ya, yb));
+                    }
+                }
+            }
+            else if (j.front) { fr.localPosition = new Vector3(j.xa, 0f, j.zb); fr.localRotation = Quaternion.identity; }
+            else { fr.localPosition = new Vector3(j.xb, 0f, j.za); fr.localRotation = Quaternion.Euler(0f, 180f, 0f); }
+            if (j.twin == 0) foreach (var w in wins)
             {
                 if (w.y0 < y0 - 0.01f || w.y0 >= y0 + H - 0.01f) continue;
                 float ya = w.y0 - y0, yb = w.y1 - y0;
@@ -488,7 +524,7 @@ namespace ASBO.Slice
                 }
             }
             int id = seed * 1000 + f * 8 + j.idx; var rng = new System.Random(id * 31 + 17);
-            int no = TwoFlats ? (f - 1) * 2 + j.idx - 1 : (groundFlats ? f : f - 1) * 4 + j.idx + 1;
+            int no = j.twin != 0 ? (f - 1) * 2 + j.idx + 1 : TwoFlats ? (f - 1) * 2 + j.idx - 1 : (groundFlats ? f : f - 1) * 4 + j.idx + 1;
             var hb = new HomeBuilder { flat = true, rng = rng, seed = id, name = block + " flat " + no, x0 = 0f, mirror = false };
             hb.W = wf; hb.D = df; hb.U0 = 0.12f; hb.U1 = wf - 0.12f; hb.D0 = 0.12f; hb.D1 = df - 0.12f;
             float c = H - 0.25f; hb.Y = new[] { FloorTop, FloorTop + H, FloorTop + 2 * H }; hb.C = new[] { c, c + H, c + 2 * H };
@@ -672,6 +708,8 @@ namespace ASBO.Slice
         }
 
         // ================================================================== test: build floors 0..3 and flood-walk them from the street
+        /// <summary>For the tests: build one floor now and keep it.</summary>
+        public void BuildForTest(int f) { if (!calc) Calc(); pinned = true; if (!active) Activate(); BuildNow(f); }
         public static void Test(string key) { new GameObject("TowerTest").AddComponent<TestRun>().key = key; }
         class TestRun : MonoBehaviour
         {

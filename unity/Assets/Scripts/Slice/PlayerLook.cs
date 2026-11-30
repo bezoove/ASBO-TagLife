@@ -17,6 +17,11 @@ namespace ASBO.Slice
         public List<string> tintKeys = new List<string>(); public List<Color> tintCols = new List<Color>();
         public List<string> acc = new List<string>();
         public bool Has => set;
+        /// <summary>The face shapes the look editor offers, and how far each may go from the middle.</summary>
+        public static readonly HashSet<string> FaceKeys = new HashSet<string> { "headSize", "headWidth", "foreheadSize", "eyeSize", "eyeSpacing", "noseSize", "noseWidth", "noseCurve", "noseBroken", "cheekSize", "lipsSize", "mouthSize", "jawsSize", "chinSize", "earsSize", "neckThickness" };
+        public const float FaceMin = 0.3f, FaceMax = 0.7f;
+        /// <summary>A cap or beanie on (the hair goes under it).</summary>
+        public bool Hat => acc.Exists(a => { var n = a.Split(':')[0]; return n == "cap" || n == "beanie"; });
 
         const string Key = "asbo.look";
         static PlayerLook cur;
@@ -26,6 +31,12 @@ namespace ASBO.Slice
             {
                 if (cur != null) return cur;
                 var j = PlayerPrefs.GetString(Key, ""); cur = string.IsNullOrEmpty(j) ? new PlayerLook() : JsonUtility.FromJson<PlayerLook>(j) ?? new PlayerLook();
+                // body shape isn't yours to change any more (it could make you eight foot tall): only the face, in a natural range
+                for (int i = cur.dnaKeys.Count - 1; i >= 0; i--)
+                {
+                    if (!FaceKeys.Contains(cur.dnaKeys[i])) { cur.dnaKeys.RemoveAt(i); cur.dnaVals.RemoveAt(i); }
+                    else cur.dnaVals[i] = Mathf.Clamp(cur.dnaVals[i], FaceMin, FaceMax);
+                }
                 return cur;
             }
         }

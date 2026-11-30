@@ -170,6 +170,19 @@ namespace ASBO.Slice
                 tints["hoodie_grey"] = tints["sweater_granit"] = Color.Lerp(gc, Color.black, 0.35f + (float)rng.NextDouble() * 0.2f);
                 tints["sportpants_grey"] = tints["pants_granit"] = new Color(0.08f, 0.08f, 0.09f);
             }
+            else if (role == "Officer")
+            {
+                // prison officer: a white shirt, black trousers and shoes, short hair
+                var oTop = Pool(race, "Chest", "tshirt_white", "shirt"); if (oTop.Count == 0) oTop = Pool(race, "Chest", "sweater", "hoodie"); if (oTop.Count == 0) oTop = Pool(race, "Chest");
+                wear.Add(Pick(oTop, rng));
+                var oLegs = Pool(race, "Legs", "pants_granit", "pants"); if (oLegs.Count == 0) oLegs = Pool(race, "Legs", "sweatpants_black");
+                wear.Add(Pick(oLegs, rng));
+                wear.Add(Pick(Pool(race, "Feet", "shoe"), rng));
+                wear.Add(Pick(Pool(race, "Hair", "short", "military", "haircut", "bun"), rng));
+                tints["sweater_granit"] = tints["hoodie_grey"] = new Color(0.9f, 0.91f, 0.93f);
+                tints["pants_granit"] = tints["pants"] = new Color(0.05f, 0.05f, 0.06f);
+                residentAge = 0.55f;
+            }
             else if (role == "Staff")
             {
                 // casino staff: black top, black trousers, proper shoes, neat hair
@@ -185,7 +198,7 @@ namespace ASBO.Slice
             {
                 // the player as they've made themselves (the look editor): their clothes, face and colours
                 var L = PlayerLook.Current;
-                for (int i = 0; i < L.slots.Count; i++) { if (string.IsNullOrEmpty(L.recipes[i])) continue; var r = all.FirstOrDefault(x => x.name == L.recipes[i]); if (r != null) wear.Add(r); }
+                for (int i = 0; i < L.slots.Count; i++) { if (string.IsNullOrEmpty(L.recipes[i]) || (L.slots[i] == "Hair" && L.Hat)) continue; var r = all.FirstOrDefault(x => x.name == L.recipes[i]); if (r != null) wear.Add(r); }
                 var D = dca.predefinedDNA ?? (dca.predefinedDNA = new UMAPredefinedDNA());
                 for (int i = 0; i < L.dnaKeys.Count; i++) D.AddDNA(L.dnaKeys[i], L.dnaVals[i]);
                 for (int i = 0; i < L.tintKeys.Count; i++) tints[L.tintKeys[i]] = L.tintCols[i];
@@ -268,6 +281,10 @@ namespace ASBO.Slice
                 residentAge = age;
             }
             if (!(isPlayer && PlayerLook.Current.Has)) wear.Add(Pick(Pool(race, "Eyebrows"), rng));
+            // never anyone out without a top, trousers or shoes (a pick that found nothing in this body's wardrobe)
+            wear.RemoveAll(w => w == null);
+            foreach (var slot in new[] { "Chest", "Legs", "Feet" })
+                if (!wear.Exists(w => w.wardrobeSlot == slot)) { var any = Pick(Pool(race, slot), rng); if (any != null) wear.Add(any); }
             foreach (var w in wear) if (w != null) dca.preloadWardrobeRecipes.recipes.Add(new DynamicCharacterAvatar.WardrobeRecipeListItem(w));
 
             // the original game's skin and hair palettes (mostly pale and pink: it's an English estate)

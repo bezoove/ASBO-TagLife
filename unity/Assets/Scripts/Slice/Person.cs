@@ -60,6 +60,7 @@ namespace ASBO.Slice
             int h = isPlayer ? 20261120 : Mathf.Abs(GetInstanceID() * 7919 + (int)(transform.position.x * 13f)); // the player always looks the same
             male = isPlayer ? PlayerLook.Current.male : (string.IsNullOrEmpty(model) ? (h % 2) == 1 : model.StartsWith("m_"));
             if (isParamedic || label == "Paramedic") male = (h % 3) != 0;
+            if (label != null && label.StartsWith("Officer")) male = true; // Officer Platt
             // about one bloke in five on the estate is half-cut, all day
             drunk = !isPlayer && male && !isParamedic && label != null && label.Contains("@") && (h / 7) % 5 == 0;
             variant = isPlayer ? 0 : (h / 3) % 3;
@@ -74,7 +75,7 @@ namespace ASBO.Slice
                 smrs = GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 foreach (var r in smrs) r.updateWhenOffscreen = false;
                 if (!isPlayer && GetComponent<BodyLOD>() == null) gameObject.AddComponent<BodyLOD>(); // far-off people aren't drawn
-            }, isParamedic || label == "Paramedic" ? "Paramedic" : label == "Builder" ? "Builder" : label == "Staff" ? "Staff" : null);
+            }, isParamedic || label == "Paramedic" ? "Paramedic" : label == "Builder" ? "Builder" : label == "Staff" ? "Staff" : label != null && label.StartsWith("Officer") ? "Officer" : null);
             if (!isPlayer)
             {
                 trigger = gameObject.AddComponent<CapsuleCollider>();

@@ -208,7 +208,7 @@ namespace ASBO.Slice
             bool front = g.tag == "front"; string id = front ? "door_steel" : "door";
             Vector3 p = w.axis == 'u' ? P(g.c, Y[w.lv], w.at) : P(w.at, Y[w.lv], g.c);
             float yaw = w.axis == 'u' ? 0f : 90f;
-            var d = PropDoor.Make(root, id, p - root.localPosition, yaw, g.tag);
+            var d = PropDoor.Make(root, id, p - root.localPosition, yaw, g.tag, g.w - 0.01f, 2.03f);
             if (d == null) return;
             d.into = Into(w.axis, w.at, g.c, w.lv, g.tag == "front" || g.tag == "back");
             var dd = new Door { lv = w.lv, axis = w.axis, at = w.at, c = g.c, leaf = d, tag = g.tag };
@@ -392,7 +392,7 @@ namespace ASBO.Slice
             {   // back door: a frame and a leaf
                 float dw = h.u1 - h.u0; float uc = (h.u0 + h.u1) * 0.5f;
                 Vector3 p = P(uc, Y[0], D1 + 0.02f);
-                var d = PropDoor.Make(root, "door", p - root.localPosition, 0f, "back");
+                var d = PropDoor.Make(root, "door", p - root.localPosition, 0f, "back", dw - 0.01f, h.y1 - h.y0 - 0.02f);
                 if (d != null) d.into = Into('u', D1 - 0.3f, uc, 0, true) != 0 ? Into('u', D1 - 0.3f, uc, 0, true) : 1;
                 if (d != null) { doors.Add(new Door { lv = 0, axis = 'u', at = D1, c = uc, leaf = d, tag = "back" }); home.doors.Add(new Home.DoorRec { door = d, tag = "back", lv = 0, tier = rng.NextDouble() < 0.4 ? 0 : 1 }); }
             }

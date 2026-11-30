@@ -24,7 +24,8 @@ namespace ASBO.Slice
         /// <summary>First person when indoors (remembered).</summary>
         public static bool FirstPerson { get { if (fpPref < 0) fpPref = PlayerPrefs.GetInt("view.fp", 0); return fpPref == 1; } set { fpPref = value ? 1 : 0; PlayerPrefs.SetInt("view.fp", fpPref); } }
         static int fpPref = -1; bool wasFp;
-        void ShowBody(bool on) { if (person == null) return; foreach (var r in person.GetComponentsInChildren<Renderer>(true)) if (r.gameObject.layer != Person.RagdollLayer || true) r.forceRenderingOff = !on; }
+        void ShowBody(bool on) { if (person == null) return; foreach (var r in person.GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = !on; bodyHidden = !on; }
+        bool bodyHidden; // accessories added after the body was hidden get hidden too (see LateUpdate)
 
         // ---- indoors: anything between the camera and you (doors, bought-in furniture, the near end of a merged room's
         // furniture can't be split, so those are left) is switched off for as long as it's in the way, and you go see-through
@@ -766,7 +767,12 @@ namespace ASBO.Slice
             if (fg != null) { fg.sat = true; fg.satBody = hips; fg.satFootL = fl; fg.satFootR = fr; fg.satHandL = hl; fg.satHandR = hr; fg.satRot = q; }
         }
         FootGround fg;
-        void LateUpdate() { if (inCar && seated) Sit(); }
+        void LateUpdate()
+        {
+            if (inCar && seated) Sit();
+            // the body rebuilt (a change of clothes) or a hat put on while it's hidden: keep it all hidden
+            if (bodyHidden && person != null && Time.frameCount % 20 == 0) foreach (var r in person.GetComponentsInChildren<Renderer>(true)) if (!r.forceRenderingOff) r.forceRenderingOff = true;
+        }
 
         /// <summary>How far behind the car the camera sits: the same at every speed. The custom view setting will change it (saved).</summary>
         public static float CarView
