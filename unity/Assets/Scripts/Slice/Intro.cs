@@ -29,6 +29,7 @@ namespace ASBO.Slice
         }
         public static void Begin() { if (I == null) I = new GameObject("Intro").AddComponent<Intro>(); }
         public static void Reset() { PlayerPrefs.DeleteKey(Key); }
+        public static void SkipNow() { if (I != null) I.Finish(-2); }
 
         PlayerCtl pc; Camera cam, main; Transform set, gate, bus, busFrame, pen, tag; Material ledM; ParticleSystem rain;
         string who, line, title, sub; float lineT, lineLen, titleT, fade = 1f, fadeTo = 0f; bool bars = true, choosing, hurry;

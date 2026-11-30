@@ -240,7 +240,7 @@ namespace ASBO.Slice
             if (bt == null) { bt = new GUIStyle(GUI.skin.button) { fontSize = 34, fontStyle = FontStyle.Bold }; var t = new Texture2D(1, 1); t.SetPixel(0, 0, new Color(0.9f, 0.2f, 0.6f, 0.92f)); t.Apply(); bt.normal.background = t; bt.normal.textColor = Color.white; bt.hover = bt.normal; }
             if (GUI.Button(new Rect(W * 0.5f - 260f, 150f, 520f, 110f), "SPRAY & SLAM: do the motor up", bt)) Go();
         }
-        void LateUpdate() { if (Near == this && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.enterKey.wasPressedThisFrame) Go(); } // Enter (E gets you out of the car)
+        void LateUpdate() { if (Near == this && ((UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.enterKey.wasPressedThisFrame) || (UnityEngine.InputSystem.Gamepad.current != null && UnityEngine.InputSystem.Gamepad.current.buttonNorth.wasPressedThisFrame))) Go(); } // Enter (E gets you out of the car)
         void Go()
         {
             var car = PlayerCar.I; if (car == null) return;

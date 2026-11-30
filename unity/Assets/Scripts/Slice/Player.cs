@@ -156,7 +156,7 @@ namespace ASBO.Slice
             if (kb != null && kb.escapeKey.wasPressedThisFrame) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
             if (ASBO.Casino.CasinoUI.Open) { vel = Vector3.zero; person.SetMove(Vector2.zero); UpdateCamera(); return; } // sat at a casino game
             lockedThisFrame = false;
-            if (!touch && ms != null && ms.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; lockedThisFrame = true; }
+            if (!touch && ms != null && ms.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked && !PcPlay.MenuOpen) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; lockedThisFrame = true; }
             if (ms != null && ms.leftButton.isPressed && lockedThisFrame == false && clickLock) lockedThisFrame = true;
             if (ms != null && !ms.leftButton.isPressed) clickLock = false; else if (lockedThisFrame) clickLock = true;
             if (!touch && ms != null && Cursor.lockState == CursorLockMode.Locked)
@@ -168,7 +168,7 @@ namespace ASBO.Slice
             // touch drags and the gamepad's right stick turn the camera too
             if (lookAdd != Vector2.zero) { lookT = Time.time; yaw += lookAdd.x; pitch = Mathf.Clamp(pitch - lookAdd.y, -25f, 60f); lookAdd = Vector2.zero; }
             if (gp != null) { var rs = gp.rightStick.ReadValue(); if (rs.sqrMagnitude > 0.02f) { lookT = Time.time; yaw += rs.x * 150f * Time.deltaTime; pitch = Mathf.Clamp(pitch - rs.y * 90f * Time.deltaTime, -25f, 60f); } }
-            if ((kb != null && kb.eKey.wasPressedThisFrame) || (gp != null && gp.selectButton.wasPressedThisFrame)) ToggleCar();
+            if ((kb != null && kb.eKey.wasPressedThisFrame) || (gp != null && (gp.selectButton.wasPressedThisFrame || gp.leftShoulder.wasPressedThisFrame))) ToggleCar(); // pad: LB (or View)
             // talk to whoever's in front of you, or answer whoever came over: T / pad Y / TALK
             if (!inCar && Social.I != null && ((kb != null && kb.tKey.wasPressedThisFrame) || (gp != null && gp.buttonNorth.wasPressedThisFrame))) Social.I.TalkPressed();
             if (chairSat)
@@ -254,7 +254,7 @@ namespace ASBO.Slice
             if ((kb != null && kb.zKey.wasPressedThisFrame) || (pad != null && pad.rightStickButton.wasPressedThisFrame) || crouchTap) { crouchTap = false; SetCrouch(!crouched); }
             // first person indoors (V / the VIEW button): handy for going through a room; back to the shoulder view outside
             if (kb != null && kb.lKey.wasPressedThisFrame && !LookEditor.Open) LookEditor.Show(); // the look editor anywhere (keyboard)
-            if ((kb != null && kb.vKey.wasPressedThisFrame) || viewTap) { viewTap = false; FirstPerson = !FirstPerson; World.Toast(FirstPerson ? "First person (indoors). Tap VIEW to go back." : "Over the shoulder.", 0); }
+            if ((kb != null && kb.vKey.wasPressedThisFrame) || viewTap || (pad != null && pad.dpad.down.wasPressedThisFrame)) { viewTap = false; FirstPerson = !FirstPerson; World.Toast(FirstPerson ? "First person (indoors). Tap VIEW to go back." : "Over the shoulder.", 0); }
             bool sprintHeld = (kb != null && kb.leftShiftKey.isPressed) || (pad != null && pad.leftStickButton.isPressed) || touchStick && FloatStick.Sprint;
             if (crouched && sprintHeld && mag > 0.5f) SetCrouch(false); // breaking cover: straight up out of the crouch and away
             bool sprint = !crouched && (fakeSprint || TestSprint || (kb != null && kb.leftShiftKey.isPressed) || (pad != null && pad.leftStickButton.isPressed) || touchStick && FloatStick.Sprint);

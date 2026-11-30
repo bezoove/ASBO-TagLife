@@ -49,6 +49,28 @@ namespace ASBO.EditorTools
             foreach (var st in rep.steps) foreach (var m in st.messages) if (m.type == LogType.Error || m.type == LogType.Exception) Debug.Log("[ASBO] build error: " + m.content);
             File.WriteAllText("Builds/last_build.txt", $"{s.result} {s.totalSize} {s.totalTime.TotalMinutes:F1} {s.totalErrors}\n");
         }
+
+        /// <summary>The PC version (Windows, 64-bit): Builds/PC/ASBO.exe, full-size textures, controller and mouse/keyboard.</summary>
+        [MenuItem("ASBO/Build/Windows PC")]
+        public static void BuildPc()
+        {
+            const string outPc = "Builds/PC/ASBO.exe";
+            bool ok = BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64);
+            Debug.Log($"[ASBO] windows supported={ok}");
+            if (!ok) { File.WriteAllText("Builds/last_build.txt", "NoWindowsSupport 0 0 1\n"); return; }
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x); // quick to build; IL2CPP later for release
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.defaultIsNativeResolution = true; PlayerSettings.runInBackground = false;
+            PlayerSettings.resizableWindow = true;
+            EditorUserBuildSettings.overrideMaxTextureSize = 0; // PC: the textures at their own size
+            Directory.CreateDirectory("Builds/PC");
+            var opts = new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = outPc, target = BuildTarget.StandaloneWindows64, targetGroup = BuildTargetGroup.Standalone, options = BuildOptions.None };
+            Debug.Log("[ASBO] pc build starting");
+            var rep = BuildPipeline.BuildPlayer(opts);
+            var s = rep.summary;
+            Debug.Log($"[ASBO] pc build {s.result}: {s.totalSize / 1048576f:F1} MB in {s.totalTime.TotalMinutes:F1} min, {s.totalErrors} errors -> {outPc}");
+            foreach (var st in rep.steps) foreach (var m in st.messages) if (m.type == LogType.Error || m.type == LogType.Exception) Debug.Log("[ASBO] build error: " + m.content);
+            File.WriteAllText("Builds/last_build.txt", $"{s.result} {s.totalSize} {s.totalTime.TotalMinutes:F1} {s.totalErrors} pc\n");
+        }
     }
 }
 #endif
