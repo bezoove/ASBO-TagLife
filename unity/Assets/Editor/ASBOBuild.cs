@@ -61,9 +61,9 @@ namespace ASBO.EditorTools
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x); // quick to build; IL2CPP later for release
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.defaultIsNativeResolution = true; PlayerSettings.runInBackground = false;
             PlayerSettings.resizableWindow = true;
-            EditorUserBuildSettings.overrideMaxTextureSize = 0; // PC: the textures at their own size
+            EditorUserBuildSettings.overrideMaxTextureSize = 2048; // PC: sharper than phones, and keeps the data files well under 2 GB each
             Directory.CreateDirectory("Builds/PC");
-            var opts = new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = outPc, target = BuildTarget.StandaloneWindows64, targetGroup = BuildTargetGroup.Standalone, options = BuildOptions.None };
+            var opts = new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = outPc, target = BuildTarget.StandaloneWindows64, targetGroup = BuildTargetGroup.Standalone, options = System.Environment.GetEnvironmentVariable("ASBO_DEV") == "1" || File.Exists("Builds/pc_dev") ? BuildOptions.Development : BuildOptions.None };
             Debug.Log("[ASBO] pc build starting");
             var rep = BuildPipeline.BuildPlayer(opts);
             var s = rep.summary;
