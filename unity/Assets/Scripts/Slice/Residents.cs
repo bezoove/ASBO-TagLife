@@ -106,6 +106,7 @@ namespace ASBO.Slice
             }
         }
 
+        float carCheck; bool carHold;
         void Start()
         {
             p = GetComponent<Person>();
@@ -134,6 +135,15 @@ namespace ASBO.Slice
             if (!ag.isOnNavMesh) return;
             fighter ??= GetComponent<Fighter>();
             if (fighter != null && fighter.Fighting) return; // the fighter drives us while we're scrapping
+            // a car coming through where they're about to walk: stop at the kerb and let it go (they used to walk straight through)
+            if ((carCheck -= Time.deltaTime) <= 0f && watching == null && talkTo == null)
+            {
+                carCheck = 0.2f; bool hold = false; var dv = ag.desiredVelocity; dv.y = 0f;
+                if (dv.sqrMagnitude < 0.01f && carHold) { dv = transform.forward; dv.y = 0f; }
+                if (dv.sqrMagnitude > 0.01f && p.CarAhead(dv.normalized, 1.8f, out bool moving) && moving) hold = true;
+                if (hold != carHold) { carHold = hold; ag.isStopped = hold; }
+            }
+            if (carHold) { p.Animate(0f); return; }
             float v = ag.velocity.magnitude;
             if (v > 0.08f) p.Animate(v);
             if (watching != null) { Watching(); return; }

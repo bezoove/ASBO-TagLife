@@ -33,7 +33,7 @@ namespace ASBO.Slice
         bool TwoFlats => lifts && !offices;
         /// <summary>Upper floors of a two-flat block: each flat takes a whole side of the block, front to back, its door on the landing
         /// between the lifts and the stair (when the block's deep and wide enough for it).</summary>
-        bool Twin(int f) => TwoFlats && f > 0 && D - 0.24f >= 13.8f && cx0 - xL >= 4.8f && xR - cx1 >= 4.8f;
+        bool Twin(int f) => TwoFlats && f > 0 && D - 0.24f >= 13.8f && cx0 - xL >= 3.9f && xR - cx1 >= 3.9f;
         public static void Worst(string reset) { Debug.Log($"[ASBO] worst build step: {WorstJobMs:0.0} ms ({WorstJob}), pinch check {(HomeBuilder.PinchCheck ? "on" : "off")}"); if (reset == "reset") WorstJobMs = 0f; }
         /// <summary>Perf test: walk up to a block as a player would and let its floors stream in; the worst frame's build time.</summary>
         public static void Stream(string key) { var r = new GameObject("TowerStream").AddComponent<StreamRun>(); r.key = key; }

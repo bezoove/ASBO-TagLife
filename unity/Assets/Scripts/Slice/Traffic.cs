@@ -181,7 +181,7 @@ namespace ASBO.Slice
             t.wheels = CarBody.Build(g.transform, spec, t.paint, true, t.seed);
             Driver.Seat(g.transform, spec.m, r.Next()); // someone at the wheel
             Dents.Add(g, g.transform, spec.van ? 2000f : 1200f);
-            var ob = g.AddComponent<UnityEngine.AI.NavMeshObstacle>(); ob.shape = UnityEngine.AI.NavMeshObstacleShape.Box; ob.carving = false; // walkers steer round it
+            var ob = g.AddComponent<UnityEngine.AI.NavMeshObstacle>(); ob.shape = UnityEngine.AI.NavMeshObstacleShape.Box; ob.carving = true; ob.carveOnlyStationary = true; ob.carvingTimeToStationary = 0.6f; // stopped (a queue, the lights): cut out of the walking mesh so paths go round; moving: walkers wait for it
             ob.center = new Vector3(0f, 0.8f, 0f); ob.size = new Vector3(spec.m.W + 0.3f, 1.6f, spec.m.L + 0.4f);
             g.layer = Person.VehicleLayer; // bodies on the road pass through, not crushed
             var bc = g.AddComponent<BoxCollider>();

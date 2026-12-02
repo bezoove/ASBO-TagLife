@@ -303,7 +303,7 @@ namespace ASBO.Slice
             }
             avoidT = Time.time + 0.6f; return null;
         }
-        bool CarAhead(Vector3 dir, float len, out bool moving)
+        internal bool CarAhead(Vector3 dir, float len, out bool moving)
         {
             moving = false;
             int n = Physics.SphereCastNonAlloc(transform.position + Vector3.up * 0.8f, 0.3f, dir, carHits, len, ~(1 << RagdollLayer), QueryTriggerInteraction.Ignore);
