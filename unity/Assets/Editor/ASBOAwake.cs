@@ -13,7 +13,7 @@ namespace ASBO.EditorTools
     [InitializeOnLoad]
     public static class ASBOAwake
     {
-        const uint ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 0x00000001, ES_AWAYMODE_REQUIRED = 0x00000040;
+        const uint ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 0x00000001, ES_AWAYMODE_REQUIRED = 0x00000040, ES_DISPLAY_REQUIRED = 0x00000002;
         const string Key = "ASBO.KeepAwake", MenuPath = "ASBO/Keep Laptop Awake";
 
         [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint esFlags);
@@ -24,8 +24,8 @@ namespace ASBO.EditorTools
 
         static void Apply()
         {
-            uint r = SetThreadExecutionState(On ? ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED : ES_CONTINUOUS);
-            if (r == 0) r = SetThreadExecutionState(On ? ES_CONTINUOUS | ES_SYSTEM_REQUIRED : ES_CONTINUOUS); // away mode isn't on every laptop
+            uint r = SetThreadExecutionState(On ? ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED | ES_AWAYMODE_REQUIRED : ES_CONTINUOUS);
+            if (r == 0) r = SetThreadExecutionState(On ? ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED : ES_CONTINUOUS); // away mode isn't on every laptop
             Menu_Check();
             Debug.Log("[ASBO] keep awake " + (On ? "on" : "off") + (r == 0 ? " (Windows refused)" : ""));
         }

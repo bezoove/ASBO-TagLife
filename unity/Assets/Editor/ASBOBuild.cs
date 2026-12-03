@@ -28,8 +28,23 @@ namespace ASBO.EditorTools
         }
 
         [MenuItem("ASBO/Build/Android APK (test)")]
+        /// <summary>Back to the PC target (after an Android switch).</summary>
+        public static void SwitchPc()
+        {
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64)
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64);
+            Debug.Log("[ASBO] target: " + EditorUserBuildSettings.activeBuildTarget);
+        }
         public static void BuildApk()
         {
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+            {
+                // the player scripts must be compiled for Android first: switch, then run again after the reload
+                Debug.Log("[ASBO] switching to Android, apk build queued after the reload");
+                File.WriteAllText("Library/asbo_job.txt", "call ASBO.EditorTools.ASBOBuild.BuildApk");
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+                return;
+            }
             var nt = NamedBuildTarget.Android;
             PlayerSettings.SetScriptingBackend(nt, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
